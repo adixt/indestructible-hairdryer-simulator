@@ -4,6 +4,7 @@ import { state } from '../core/state'
 
 // Stateless GPU trajectories keep the same particle budget on both backends.
 export class Particles {
+  readonly drift = uniform(new THREE.Vector3())
   private bounce = uniform(0)
   private time = uniform(0)
   private wet = uniform(0)
@@ -23,7 +24,9 @@ export class Particles {
       .mul(0.65)
       .mul(life.oneMinus())
       .add(life.mul(spark.select(1.3, 0.25)))
-    const fire = vec3(a.cos().mul(spread), rise, a.sin().mul(spread))
+    const fire = vec3(a.cos().mul(spread), rise, a.sin().mul(spread)).add(
+      this.drift.mul(life.mul(0.32)),
+    )
     const cycle = life.mul(4).fract()
     const rebound = cycle.mul(cycle.oneMinus()).mul(0.95).mul(this.bounce)
     const rain = vec3(

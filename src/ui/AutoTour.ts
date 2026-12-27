@@ -41,6 +41,7 @@ export class AutoTour {
     this.elapsed = 0
     Object.assign(state, initial(), {
       epoch: state.epoch + 1,
+      flow: state.flow,
       scenario: key,
       step: scenarios[key]?.[1] ?? 1,
     })

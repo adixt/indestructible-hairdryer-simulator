@@ -1,3 +1,4 @@
+import { sample, nozzle, type Frame } from '../fluids/field'
 import { temperatures, fractions } from '../workers/protocol'
 import { materials } from '../thermodynamics/materials'
 import { emission } from '../core/incandescence'
@@ -25,6 +26,7 @@ function pose(m: T.Object3D, b: Float32Array, i: number) {
   m.quaternion.fromArray(b, i * stride + 3)
 }
 export class World {
+  flow?: Frame
   scene = new T.Scene()
   camera = new T.PerspectiveCamera(39, 1, 0.05, 1600)
   controls: OrbitControls
@@ -68,7 +70,7 @@ export class World {
     (_, i) =>
       new T.ArrowHelper(
         new T.Vector3(0, 1, 0),
-        new T.Vector3(((i % 5) - 2) * 1.12, 0.28, (Math.floor(i / 5) - 2) * 1.12),
+        new T.Vector3(((i % 5) - 2) * 0.68, 0.7, (Math.floor(i / 5) - 2) * 0.68),
         1,
         0x41ebed,
       ),
@@ -249,8 +251,21 @@ export class World {
     }
     const power = steps[state.step].p
     for (const arrow of this.arrows) {
-      arrow.visible = local && state.vectors && power > 0
+      arrow.visible = local && state.vectors && (!!this.flow || power > 0)
       if (!arrow.visible) continue
+      const a = sample(this.flow, arrow.position.x, 0.7, arrow.position.z)
+      if (a) {
+        this.dir.set(a.x, a.y, a.z)
+        const speed = this.dir.length()
+        arrow.position.y = 0.7
+        arrow.visible = speed > 0.001
+        if (arrow.visible) {
+          arrow.setDirection(this.dir.normalize())
+          arrow.setLength(Math.min(0.96, 0.16 + Math.sqrt(speed) * 0.48))
+          arrow.setColor(new T.Color().setHSL(0.52 - 0.5 * Math.min(1, a.heat / 100), 0.9, 0.55))
+        }
+        continue
+      }
       this.dir.copy(pos).sub(arrow.position)
       const r = this.dir.length()
       this.dir.y = r < 1 ? 3 : 0.8
@@ -297,6 +312,14 @@ export class World {
     this.plasma.visible = radius > 0.5 && b[M.H] < 100000
     this.plasma.position.copy(pos)
     this.plasma.scale.setScalar(Math.min(radius, this.act === 4 ? 1.8 : this.act === 3 ? 4 : 8))
+    const axis = nozzle(b)
+    const plume = sample(
+      this.flow,
+      pos.x + 0.55 * axis[0],
+      pos.y + 0.55 * axis[1],
+      pos.z + 0.55 * axis[2],
+    )
+    this.particles.drift.value.set(plume?.x ?? 0, plume?.y ?? 0, plume?.z ?? 0)
     this.particles.update(pos, k, b[M.Time], count, this.waveAge < 0.45)
     this.particles.mesh.visible &&= this.act <= 2
     const sonic = state.scenario === 'thunder'

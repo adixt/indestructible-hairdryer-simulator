@@ -23,6 +23,9 @@ self.onmessage = async ({ data }: MessageEvent<Message>) => {
     case 'item':
       sim.spawn(data.kind)
       break
+    case 'flow':
+      if (sim?.s.epoch === data.epoch) sim.flow = data.frame
+      break
     case 'terrain':
       if (sim.s.epoch === data.epoch) sim.setTerrain(data.heights)
       break

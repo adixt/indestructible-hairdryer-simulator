@@ -1,3 +1,4 @@
+import { side, stride } from '../src/fluids/field'
 import { ThermalSystem } from '../src/core/thermalSystem'
 import test from 'node:test'
 import assert from 'node:assert/strict'
@@ -211,4 +212,19 @@ test('telemetria SI, pauza i bilans po zmianie mocy oraz masy', () => {
   } finally {
     sim.world.free()
   }
+})
+
+test('kierunek przepływu CFD wpływa na impuls przedmiotu w Rapier', () => {
+  function velocity(wind: number) {
+    const s = new Simulation(initial())
+    const data = new Float32Array(side ** 2 * stride)
+    for (let i = 0; i < data.length; i += stride) data[i] = wind
+    s.flow = { data, depth: 1, size: 128, generation: 1, fallback: false }
+    s.spawn(2)
+    s.tick(0.016, new Float32Array(T.Count))
+    const vx = s.objects[0]!.body.linvel().x
+    s.world.free()
+    return vx
+  }
+  assert.ok(velocity(5) > velocity(-5))
 })

@@ -1,3 +1,4 @@
+import { sample } from '../fluids/field'
 import { Raycaster, Vector2, Plane, Vector3 } from 'three/webgpu'
 import { center, samples, span, state, steps } from '../core/state'
 import { flux, wind } from '../core/thermodynamics'
@@ -27,9 +28,10 @@ export function probe(w: World, el: HTMLElement) {
     point.y = -grid[i + 2]
     const d = point.distanceTo(w.box.g.position),
       p = steps[state.step].p
+    const air = sample(w.flow, point.x, 0.7, point.z)
     el.hidden = false
     el.style.left = Math.max(0, Math.min(x + 10, bounds.width - 206)) + 'px'
-    el.style.top = Math.min(y + 10, bounds.height - 115) + 'px'
+    el.style.top = Math.min(y + 10, bounds.height - 162) + 'px'
     el.innerText =
       'Sonda · ' +
       (grid[i + 3] > 0.01 ? 'Metal' : k > 1450 ? 'Magma' : k > 580 ? 'Zwęglenie' : 'Ciało stałe') +
@@ -43,8 +45,19 @@ export function probe(w: World, el: HTMLElement) {
       ' K · ' +
       (flux(p, d * d) / 1000).toPrecision(3) +
       ' kW/m²\nWiatr ' +
-      wind(p, d).toFixed(2) +
-      ' m/s'
+      (air ? Math.hypot(air.x, air.y, air.z) : wind(p, d)).toFixed(2) +
+      ' m/s' +
+      (air
+        ? '\nGaz · ' +
+          (air.heat + 293.15).toFixed(1) +
+          ' K · Δp ' +
+          air.pressure.toFixed(2) +
+          ' Pa\nDym ' +
+          (100 * air.smoke).toFixed(1) +
+          ' · Para ' +
+          (100 * air.vapor).toFixed(1) +
+          ' / 100'
+        : '')
   })
   canvas.addEventListener('pointerleave', () => (el.hidden = true))
 }

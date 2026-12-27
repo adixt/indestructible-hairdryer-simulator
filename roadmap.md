@@ -110,6 +110,10 @@ przybliżenie. Obliczenia 3D prowadzić lokalnie w shaderach obliczeniowych WebG
 | Ultra | 128³ | Wydajne GPU |
 | Eksperymentalny | 192³ | Badanie zbieżności |
 
+Wdrożono profile 2D i 3D oraz odczyty sondy i strumieni pod klawiszem V.
+[Metoda i walidacja](docs/flow.md) opisują ograniczenia przybliżenia
+niskomachowego i warunków brzegowych.
+
 ## 12. Ogień, dym i woda
 
 - Powiązać spalanie z temperaturą, paliwem i tlenem. Modelować pirolizę,

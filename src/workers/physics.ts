@@ -1,3 +1,4 @@
+import { sample as flowAt, type Frame } from '../fluids/field'
 import { Sample } from '../thermodynamics/sample'
 import { materials } from '../thermodynamics/materials'
 import { ThermalSystem } from '../core/thermalSystem'
@@ -36,6 +37,7 @@ function write(out: Float32Array, slot: number, b: R.RigidBody) {
 type Item = { body: R.RigidBody; kind: number; sample: Sample; furnace: boolean }
 
 export class Simulation {
+  flow?: Frame
   world = new R.World({ x: 0, y: -9.81, z: 0 })
   box = this.world.createRigidBody(
     R.RigidBodyDesc.dynamic().setTranslation(0, 0.52, 0).setCcdEnabled(true),
@@ -225,12 +227,26 @@ export class Simulation {
         dz = q.z - pos.z,
         r = Math.hypot(dx, dz) + 0.3,
         d = Math.hypot(dx, q.y - pos.y, dz)
-      const force = wind(p, r) * dt * 2
-      o.body.applyImpulse({ x: (-dx / r) * force, y: force * 1.6, z: (-dz / r) * force }, true)
+      const air = flowAt(this.flow, q.x, q.y, q.z)
+      const speed = air ? Math.hypot(air.x, air.y, air.z) : wind(p, r)
+      if (air) {
+        const vel = o.body.linvel()
+        const ux = air.x - vel.x,
+          uy = air.y - vel.y,
+          uz = air.z - vel.z
+        const drag = Math.min(
+          0.5 * items[o.kind].kg,
+          0.5 * 1.2 * 0.16 * Math.hypot(ux, uy, uz) * dt,
+        )
+        o.body.applyImpulse({ x: ux * drag, y: uy * drag, z: uz * drag }, true)
+      } else {
+        const force = speed * dt * 2
+        o.body.applyImpulse({ x: (-dx / r) * force, y: force * 1.6, z: (-dz / r) * force }, true)
+      }
       const sample = o.sample
       sample.pressure = this.pressure
       const contact = !!this.shell.contactCollider(o.body.collider(0), 0.002)
-      sample.exchange(dt, wind(p, r))
+      sample.exchange(dt, speed)
       // Only a fraction of this step's outgoing radiation reaches each sample.
       // Four equal ports in the demonstration furnace, no redistribution
       // when a port empties. Sandbox objects see a point source.
