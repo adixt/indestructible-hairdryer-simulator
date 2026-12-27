@@ -3,6 +3,7 @@ import { preview } from 'vite'
 import { openSimulator } from './pages.mjs'
 import assert from 'node:assert/strict'
 
+const ci = !!process.env.CI
 const engine = process.env.BROWSER ?? 'chromium'
 const browser = await { chromium, firefox, webkit }[engine].launch({
   executablePath: process.env.BROWSER_BIN,
@@ -28,12 +29,12 @@ const url = new URL(live || server.resolvedUrls.local[0])
 if (process.env.WEBGL) url.searchParams.set('webgl', '')
 const page = await browser.newPage({
   viewport: { width: 1360, height: 850 },
-  deviceScaleFactor: process.env.CI ? 0.5 : 1,
+  deviceScaleFactor: ci ? 0.4 : 1,
 })
 async function exerciseSimulator() {
   const errors = await openSimulator(page, url, process.env.EXPECTED_INDEX_SHA256)
   const click = (selector) => page.locator(selector).click()
-  const waitFor = (value) => page.waitForFunction(value, undefined, { timeout: 60000 })
+  const waitFor = (value) => page.waitForFunction(value, undefined, { timeout: ci ? 150000 : 60000 })
   const stats = async () =>
     console.log(await page.locator('#running').textContent(), await page.locator('#perf').textContent())
   if (process.env.WEBGL) assert.match(await page.textContent('#perf'), /WebGL2/)
@@ -50,8 +51,13 @@ async function exerciseSimulator() {
     return
   }
   await click('#options')
-  await page.getByText('Wysoka', { exact: true }).click()
-  await waitFor(() => document.querySelector('#perf').textContent.includes('Wysoka'))
+  // GitHub-hosted runners render in software. Exercise all scenes with fewer particles.
+  const quality = ci ? 'Niska' : 'Wysoka'
+  await page.getByText(quality, { exact: true }).click()
+  await page.waitForFunction(
+    (quality) => document.querySelector('#perf').textContent.includes(quality),
+    quality,
+  )
   await stats()
   await page.keyboard.press('ArrowLeft')
   assert.equal(await page.inputValue('#step'), '0')

@@ -73,6 +73,18 @@ Wariant `WEBGPU=1` wymaga sprzętu i konfiguracji przeglądarki z dostępnym Web
 
 ## GitHub Pages
 
-W ustawieniach Pages repozytorium wybierz źródło **GitHub Actions**. Workflow [deploy-pages.yml](.github/workflows/deploy-pages.yml) uruchamia testy i kompilację po wypchnięciu zmian do `main` lub na żądanie. Publikuje wyłącznie `dist/`. Względne ścieżki Vite obsługują adres z nazwą repozytorium.
+Źródłem publikacji w **Settings → Pages → Source** musi być **GitHub Actions**. Publikacja katalogu głównego gałęzi udostępnia źródłowy HTML bez kompilacji, a przeglądarka próbuje pobrać `/src/main.ts` i zatrzymuje się na ekranie ładowania.
+
+[Workflow Pages](.github/workflows/deploy-pages.yml) wykonuje trzy zadania.
+
+1. **build** uruchamia testy fizyki, kompilację i testy Chromium pod ścieżką projektu. Działa również dla pull requestów do `main`. Na serwerze CI testy używają WebGL2 i jakości Niska.
+2. **deploy** publikuje przetestowany katalog `dist/` z `main`. Sprawdza źródło Pages i dostępność artefaktu przypisanego do próby kompilacji.
+3. **verify** porównuje sumę SHA-256 publicznego HTML z wynikiem kompilacji. Chromium sprawdza pobieranie zasobów, start Workera, klatki symulacji oraz reakcję na zmianę mocy, pauzę i reset.
+
+Aby przetestować działającą stronę z lokalnej instalacji Playwright, uruchom
+
+```sh
+PAGES_URL=https://adixt.github.io/indestructible-hairdryer-simulator/ npm run test:browser
+```
 
 Licencja [MIT](LICENSE).
