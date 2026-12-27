@@ -1,5 +1,6 @@
 import { chromium, firefox, webkit } from 'playwright'
 import { preview } from 'vite'
+import { openSimulator } from './pages.mjs'
 import assert from 'node:assert/strict'
 
 const engine = process.env.BROWSER ?? 'chromium'
@@ -15,22 +16,39 @@ const browser = await { chromium, firefox, webkit }[engine].launch({
         ]
       : [],
 })
-const server = await preview({ preview: { port: 4180, host: '127.0.0.1' } })
-const errors = []
-try {
-  const page = await browser.newPage({ viewport: { width: 1360, height: 850 } })
-  page.on('pageerror', (e) => errors.push(String(e)))
-  page.on('console', (m) => {
-    if (m.type() === 'error') errors.push(m.text())
-  })
-  await page.goto(server.resolvedUrls.local[0] + (process.env.WEBGL ? '?webgl' : ''))
+const live = process.env.PAGES_URL
+const server = live
+  ? null
+  : await preview({
+      appType: 'mpa',
+      base: '/indestructible-hairdryer-simulator/',
+      preview: { port: 4180, host: '127.0.0.1' },
+    })
+const url = new URL(live || server.resolvedUrls.local[0])
+if (process.env.WEBGL) url.searchParams.set('webgl', '')
+const page = await browser.newPage({
+  viewport: { width: 1360, height: 850 },
+  deviceScaleFactor: process.env.CI ? 0.5 : 1,
+})
+async function exerciseSimulator() {
+  const errors = await openSimulator(page, url, process.env.EXPECTED_INDEX_SHA256)
   const click = (selector) => page.locator(selector).click()
   const waitFor = (value) => page.waitForFunction(value, undefined, { timeout: 60000 })
   const stats = async () =>
     console.log(await page.locator('#running').textContent(), await page.locator('#perf').textContent())
-  await waitFor(() => document.querySelector('#perf').innerText.includes('FPS'))
   if (process.env.WEBGL) assert.match(await page.textContent('#perf'), /WebGL2/)
   if (process.env.WEBGPU) assert.match(await page.textContent('#perf'), /WebGPU/)
+  if (live) {
+    await stats()
+    await page.keyboard.press('ArrowRight')
+    assert.equal(await page.inputValue('#step'), '2')
+    await click('#pause')
+    await waitFor(() => document.querySelector('#running').textContent === 'Pauza')
+    await click('#reset')
+    await waitFor(() => document.querySelector('#running').textContent === 'Symulacja aktywna')
+    assert.deepEqual(errors, [])
+    return
+  }
   await click('#options')
   await page.getByText('Wysoka', { exact: true }).click()
   await waitFor(() => document.querySelector('#perf').textContent.includes('Wysoka'))
@@ -83,8 +101,10 @@ try {
   await click('#tool-tour')
   assert.equal(await page.evaluate(() => document.body.scrollWidth), 390)
   assert.deepEqual(errors, [])
+}
+try {
+  await exerciseSimulator()
 } finally {
-  if (errors.length) console.error(errors)
   await browser.close()
-  server.httpServer.close()
+  server?.httpServer.close()
 }
