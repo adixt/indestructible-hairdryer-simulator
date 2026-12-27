@@ -1,4 +1,4 @@
-import { AgXToneMapping, WebGPURenderer } from 'three/webgpu'
+import { PCFShadowMap, AgXToneMapping, WebGPURenderer } from 'three/webgpu'
 
 export async function makeRenderer(canvas: HTMLCanvasElement) {
   const renderer = new WebGPURenderer({
@@ -7,6 +7,8 @@ export async function makeRenderer(canvas: HTMLCanvasElement) {
     antialias: false,
   })
   await renderer.init()
+  renderer.shadowMap.enabled = true
+  renderer.shadowMap.type = PCFShadowMap
   renderer.toneMapping = AgXToneMapping
   renderer.toneMappingExposure = 1.35
   return renderer

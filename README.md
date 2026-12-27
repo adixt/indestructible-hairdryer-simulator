@@ -2,6 +2,35 @@
 
 Interaktywny eksperyment inspirowany rozdziałem 35 książki *What If?* Randalla Munroe. Etap 7 łączy piaskownicę wersji 5, scenariusze 6A–6C i narzędzia Gold Edition w jednej aplikacji Vite + TypeScript. Interfejs jest po polsku.
 
+## Etap 9 — grafika i oświetlenie
+
+![Suszarka w trybie kinowym podczas eksperymentu Leidenfrosta](docs/stage-9.jpg)
+
+W pokoju przybliż suszarkę kółkiem myszy. Wirnik zatrzymuje się po wyłączeniu
+mocy i podczas pauzy. Grzałka i obudowa mają osobne temperatury z etapu 8.
+Aby zobaczyć odbicia, wybierz **Otoczenie → Deszcz**. W scenariuszu **Efekt
+Leidenfrosta** porównaj żarzenie z odczytem obudowy. Klawisz **H** włącza
+tryb kinowy z ostrością ustawioną na urządzenie, **Esc** przywraca panel.
+
+| Ustawienie | Podłoże | Obraz |
+|---|---|---|
+| Niska | 2048² | Cienie PCF, uproszczona szyba, bez dodatkowych efektów ekranowych |
+| Średnia | 2048² | Refrakcja, przyciemnienie styków, poświata, odbicia i światło okna |
+| Wysoka | 4096² | Efekty jak wyżej, większy limit rozdzielczości obrazu i cząstek |
+
+Automatyka wybiera profil według FPS. Tekstury parkietu, tynku i tkaniny
+powstają lokalnie. Pęknięcia oraz sadza na ścianach wynikają z osłabienia
+elementów. Mokra powierzchnia i odbicia są wizualnym przybliżeniem. Odbicia
+korzystają z bufora głębokości, więc nie pokazują obiektów poza kadrem.
+Światło okna jest całkowane wzdłuż promienia kamery przez uproszczony otwór.
+Filtry FLIR, Schlieren i naprężeń omijają dodatkowe efekty ekranowe.
+
+Barwa emisji pochodzi z próbkowania widma Plancka co 5 nm od 380 do 780 nm
+i przybliżenia funkcji CIE 1931. Tablica barw obejmuje 300–20 300 K co 25 K.
+Poza zakresem używane są wartości skrajne. Jasność jest kompresowana,
+a ekspozycja AgX reaguje na żarzenie obudowy. Kolor na monitorze nie jest
+pomiarem temperatury. Silnik fizyki i geometria kolizji pozostały bez zmian.
+
 ## Etap 8 — bilans cieplny
 
 [Plan rozwoju do v2.0](roadmap.md) opisuje wszystkie etapy i kryteria walidacji.
