@@ -15,14 +15,14 @@ export const steps = [
   { p: 1.1e16, label: '11 PW', tag: 'Kosmos' },
 ]
 export const items = [
-  { name: 'Balon', color: 0x28bfff, kg: 4, melt: 0 },
-  { name: 'Lód', color: 0xb1eeff, kg: 18, melt: 0 },
-  { name: 'Ołów', color: 0x697f99, kg: 80, melt: 600 },
-  { name: 'Aluminium', color: 0xe6eaf2, kg: 20, melt: 933 },
-  { name: 'Stal', color: 0x819eb1, kg: 60, melt: 1811 },
-  { name: 'Wolfram', color: 0x434658, kg: 140, melt: 3695 },
-  { name: 'Skrzynka', color: 0xc67635, kg: 12, melt: 0 },
-  { name: 'Kanister BLEVE', color: 0xe7312a, kg: 15, melt: 0 },
+  { name: 'Balon', color: 0x28bfff, kg: 4, material: 'water' as const },
+  { name: 'Lód', color: 0xb1eeff, kg: 18, material: 'ice' as const },
+  { name: 'Ołów', color: 0x697f99, kg: 80, material: 'lead' as const },
+  { name: 'Aluminium', color: 0xe6eaf2, kg: 20, material: 'aluminium' as const },
+  { name: 'Stal', color: 0x819eb1, kg: 60, material: 'steel' as const },
+  { name: 'Wolfram', color: 0x434658, kg: 140, material: 'tungsten' as const },
+  { name: 'Skrzynka', color: 0xc67635, kg: 12, material: 'wood' as const },
+  { name: 'Kanister BLEVE', color: 0xe7312a, kg: 15, material: 'steel' as const },
 ]
 export const initial = () => ({
   step: 1,

@@ -1,3 +1,5 @@
+import { temperatures, fractions } from '../workers/protocol'
+import { materials } from '../thermodynamics/materials'
 import { emission } from '../core/incandescence'
 import { finish, scorchedPlaster } from './finishes'
 import * as T from 'three/webgpu'
@@ -236,6 +238,12 @@ export class World {
       if (m.visible) {
         pose(m, b, firstItem + i)
         m.material.color.setHex(items[kind].color)
+        const metal = kind >= 2 && kind <= 5
+        const mat = materials[items[kind].material]
+        const [r, g, blue] = emission(b[temperatures + i], mat.emissivity)
+        m.material.emissive.setRGB(r, g, blue)
+        m.material.metalness = metal ? 0.65 : 0
+        m.material.roughness = metal ? 0.48 - 0.34 * b[fractions + i] : 0.72
         m.geometry = kind ? this.cube : this.sphere
       }
     }

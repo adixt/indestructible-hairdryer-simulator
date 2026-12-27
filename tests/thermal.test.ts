@@ -22,7 +22,8 @@ test('bilans urządzenia i powietrza dla każdej mocy i skrajnych mas', () => {
 test('chłodzenie kontaktowe nie pobiera więcej energii niż dostępna w obudowie', () => {
   const m = new ThermalSystem()
   m.reset(1200, ambient + 100)
-  assert.equal(m.cool(1e9), 5200000)
+  // 108 kg of active steel, integral of cp = 470 + 0.16 ΔT
+  assert.equal(m.cool(1e9), 108 * (470 * 100 + 0.08 * 100 ** 2))
   assert.equal(m.cool(1e9), 0)
   assert.equal(m.shell, ambient)
   assert.ok(Math.abs(m.residual) < 1e-6)

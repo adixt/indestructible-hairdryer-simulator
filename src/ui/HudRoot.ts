@@ -2,7 +2,7 @@ import { state, steps, items, biomes, eta } from '../core/state'
 import { acts, actOf, entry, exposure } from '../core/scaleDirector'
 import { photosphere, regimes, regime } from '../core/thermodynamics'
 import { density } from '../workers/rk4Ballistics'
-import { T } from '../workers/protocol'
+import { T, capacity, kinds, temperatures, fractions } from '../workers/protocol'
 import { Charts } from './ScientificCharts'
 import { AutoTour, scenarios } from './AutoTour'
 import type { AudioEngine } from '../core/audioEngine'
@@ -310,7 +310,7 @@ export class Hud {
       if (this.act === 2)
         rows['Auto · latarnia'] =
           ['OK', 'Opony', 'BLEVE'][b[T.Car]] + ' · ' + (b[T.Lamp] ? 'Zgięta' : 'OK')
-      if (b[T.Steam]) rows.Wrzenie = regimes[regime(k)]
+      if (b[T.Steam]) rows.Wrzenie = regimes[regime(k, b[T.Pressure])]
     } else {
       rows['Wysokość'] = (h / 1000).toFixed(1) + ' km'
       rows['Prędkość'] = (b[T.V] / 1000).toFixed(3) + ' km/s'
@@ -325,12 +325,28 @@ export class Hud {
       }
     }
     if (r > 0.5 && h < 100000) rows['Fotosfera'] = r.toFixed(1) + ' m'
+    if (this.act <= 2) {
+      for (let i = 0; i < capacity; i++) {
+        const kind = b[kinds + i] - 1
+        if (kind < 0) continue
+        const melt =
+          kind >= 1 && kind <= 5 ? ' · ' + (100 * b[fractions + i]).toFixed(1) + '% cieczy' : ''
+        rows[items[kind].name + ' #' + (i + 1)] =
+          (b[temperatures + i] - 273.15).toFixed(1) + ' °C' + melt
+      }
+      if (b[T.WaterIn] > 0) {
+        rows['Woda na wejściu'] = b[T.WaterIn].toFixed(3) + ' kg'
+        rows['Para / odpływ'] = b[T.Vapor].toFixed(3) + ' / ' + b[T.Drain].toFixed(3) + ' kg'
+      }
+    }
     const joules = (j: number) => j.toExponential(3).replace('.', ',') + ' J'
     el('budget').textContent = [
       'Rdzeń: ' + b[T.Core].toPrecision(5).replace('.', ',') + ' K',
       'Dostarczono: ' + joules(b[T.InputJ]),
       'Zmiana energii: ' + joules(b[T.StoredJ]),
       'Promieniowanie: ' + joules(b[T.RadiatedJ]),
+      'W tym do próbek: ' + joules(b[T.InterceptedJ]),
+      'Kontakt i gaśnica: ' + joules(b[T.ContactJ]),
       'Wymiana powietrza: ' + joules(b[T.VentilatedJ]),
       'Chłodzenie wodą: ' + joules(b[T.WaterJ]),
       'Błąd bilansu: ' + joules(b[T.ResidualJ]),

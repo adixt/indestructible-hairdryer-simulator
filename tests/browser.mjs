@@ -91,8 +91,12 @@ async function exerciseSimulator() {
     await click('#tool-scenarios')
     await page.locator('#pop button', { hasText: name }).first().click()
   }
+  await scenario('Topnienie metali')
+  await waitFor(() => document.querySelector('#values').textContent.includes('Wolfram'))
+  assert.match(await page.innerText('#values'), /% cieczy/)
   await scenario('Efekt Leidenfrosta')
   await waitFor(() => document.querySelector('#legend').textContent.includes('Leidenfrost'))
+  await waitFor(() => document.querySelector('#values').textContent.includes('Para / odpływ'))
   await scenario('Grom')
   await waitFor(() => document.querySelector('#values').textContent.includes('Grom za'))
   await scenario('Rozgorzenie')

@@ -73,7 +73,7 @@ export class Charts {
             : index === 0
               ? (ratio ** 5 * Math.expm1(4.965)) / Math.expm1(4.965 * ratio)
               : index === 1
-                ? boilingFlux(293 + x * 1300) / 2.1e6
+                ? boilingFlux(293 + x * 1300, b[T.Pressure]) / 2.1e6
                 : index === 2
                   ? Math.abs(this.history[Math.floor(179 * x)]) / maxSpeed
                   : muzzle(x * 446, steps[state.step].p, state.mass) / maxSpeed
@@ -105,7 +105,7 @@ export class Charts {
     ctx.textAlign = 'left'
     this.legend.textContent = [
       'λ max   ' + peak.toFixed(1) + ' nm',
-      regimes[regime(k)],
+      regimes[regime(k, b[T.Pressure])],
       'v   ' + (v / 1000).toFixed(2) + ' km/s',
       'v₀   ' + (speed / 1000).toFixed(2) + ' km/s',
       'T   ' + Math.round(k) + ' K · log',

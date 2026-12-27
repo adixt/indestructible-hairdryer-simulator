@@ -14,7 +14,15 @@ import {
   wien,
 } from '../src/core/thermodynamics'
 import { Simulation } from '../src/workers/physics'
-import { T, EventBit, deposits, capacity, kinds } from '../src/workers/protocol'
+import {
+  T,
+  EventBit,
+  deposits,
+  capacity,
+  kinds,
+  fractions,
+  temperatures,
+} from '../src/workers/protocol'
 import { yieldStrength } from '../src/workers/breakableStructures'
 
 await R.init()
@@ -44,7 +52,10 @@ test('Wien, gęstość, strefy Nukiyamy i opóźnienie gromu', () => {
   assert.ok(wien(16000) < 185)
   assert.equal(photosphere(9000, 1e10, 1.225), 0.5)
   assert.ok(photosphere(16000, 1e10, 0.5) > photosphere(16000, 1e10, 1.225))
-  assert.deepEqual([330, 390, 410, 460, 870, 1500].map(regime), [0, 1, 2, 3, 4, 5])
+  assert.deepEqual(
+    [330, 390, 410, 460, 870, 1500].map((k) => regime(k)),
+    [0, 1, 2, 3, 4, 5],
+  )
   assert.ok(boilingFlux(410) > boilingFlux(550))
   assert.ok(Math.abs(2000 / soundSpeed(ambient) - 5.83) < 0.02)
 })
@@ -92,10 +103,23 @@ test('metale przekazują masę raz i zostaje wolfram', () => {
   const s = new Simulation({ ...initial(), step: 5, scenario: 'metals' })
   const out = new Float32Array(T.Count)
   let kg = 0
-  for (let i = 0; i < 220; i++) {
-    s.tick(0.016, out)
-    for (let slot = 0; slot < capacity; slot++) kg += out[deposits + slot]
+  const order: number[] = []
+  let plateau = false
+  for (let i = 0; i < 450; i++) {
+    s.tick(0.1, out)
+    if (out[fractions + 1] > 0 && out[fractions + 1] < 1) {
+      plateau = true
+      assert.ok(Math.abs(out[temperatures + 1] - 933.47) < 0.001)
+      assert.equal(out[deposits + 1], 0)
+    }
+    assert.ok(s.thermal.intercepted <= s.thermal.radiated)
+    for (let slot = 0; slot < capacity; slot++) {
+      kg += out[deposits + slot]
+      if (out[deposits + slot]) order.push(slot)
+    }
   }
+  assert.ok(plateau)
+  assert.deepEqual(order, [0, 1, 2])
   assert.equal(kg, 160)
   assert.equal(out[kinds + 3], 6)
   s.world.free()
@@ -120,7 +144,9 @@ test('przejście pokój → ulica zachowuje stan, start przyjmuje parametry pokr
   s.tick(0.016, out)
   const before = out[T.Temp]
   s.configure({ ...initial(), step: 5 })
-  s.tick(0.016, out)
+  s.tick(0, out)
+  assert.equal(out[T.Temp], before)
+  s.tick(0.1, out)
   assert.ok(out[T.Temp] >= before)
   s.configure({ ...initial(), step: 13, depth: 5, mass: 1500 })
   s.tick(0, out)
@@ -140,6 +166,9 @@ test('balon uwalnia parę, a zraszacz obniża temperaturę', () => {
     if (out[T.Blast] & EventBit.Steam) hit = true
   }
   assert.ok(hit)
+  assert.equal(out[T.WaterIn], 4)
+  assert.ok(out[T.Vapor] > 0 && out[T.Vapor] < 4)
+  assert.ok(Math.abs(out[T.Vapor] + out[T.Drain] - 4) < 1e-5)
   s.configure({ ...initial(), sprinkler: true })
   const before = s.k
   s.tick(0.05, out)
