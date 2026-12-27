@@ -1,25 +1,27 @@
-# 🔥 Niezniszczalna Suszarka 3D — Wersja 4 (Gold Edition)
+# 🔥 Niezniszczalna Suszarka 3D — Wersja 5 (Termodynamika 32×32, Wyporność & Sonda Fizyczna)
 
-Interaktywna, statyczna symulacja 3D w przeglądarce inspirowana rozdziałem **#35 (*Indestructible Hairdryer*)** z książki ***What If?*** Randalla Munroe — **Wersja 4 (Etap 4 — Gold Edition)** wzbogacona o kamerę termowizyjną FLIR Ironbow, Tryb Kinowy, automatyczną wycieczkę z przewodnikiem, żywe wykresy fizyczne Canvas 2D oraz Quality Manager.
+Interaktywna, statyczna symulacja 3D w przeglądarce inspirowana rozdziałem **#35 (*Indestructible Hairdryer*)** z książki ***What If?*** Randalla Munroe — **Wersja 5 (Etap 5)** skupiona na głębokim, dwukierunkowym sprzężeniu termodynamiki i fizyki z otoczeniem.
 
-## ✨ Co nowego w wersji 4 (Gold Edition)
+## ✨ Co nowego w wersji 5 (Etap 5)
 
-- **Kamera Termowizyjna FLIR Ironbow (`T`):** przełącznik w locie między realistycznym renderingiem optycznym AgX HDR a paletą termowizyjną FLIR Ironbow ze skalą temperatur.
-- **Tryb Kinowy (`H`):** płynne ukrycie całego interfejsu HUD do pełnoekranowej obserwacji i zrzutów ekranu.
-- **Wycieczka z przewodnikiem (`▶ Wycieczka` / Auto-Tour):** automatyczny, oskryptowany przelot przez cały eksperyment od `1.875 kW` przez etapy lawy i atmosfery aż po finałowe `11 PW` i orbitę.
-- **Wykresy Fizyczne na żywo (`📈 Wykresy`):** dwa dynamiczne wykresy Canvas 2D — logarytmiczna krzywa dochodzenia do równowagi Stefana–Boltzmanna oraz wykres wysokości lotu z zaznaczoną Linią Kármána (`100 km`).
-- **Rozbudowane Audio (Web Audio API):** suwak głośności, żywy wizualizator spektrum w pasku HUD oraz stopniowe tłumienie dźwięku w próżni (całkowita cisza powyżej `100 km`).
-- **Quality Manager & FPS HUD:** automatyczne (`Auto`) lub ręczne (`Wysoka`, `Średnia`, `Niska`) zarządzanie jakością obrazu z bieżącym licznikiem FPS, ilustracja SVG w stylu *xkcd* oraz okno pomocy (`?`).
+- **Siatka termiczna, fazowa i kraterowa 32×32 (2.5D):** każdy kafelek podłoża liczy promieniowanie z okluzją ścian pokoju, przewodzenie 2D ($\alpha\nabla^2 T$), egzotermiczne spalanie drewna, endotermiczne ciepło utajone oraz **fizycznie zapada się w krater lawy**, z którym kolidują wszystkie obiekty.
+- **Wyporność Archimedesa w magmie & Masa pudełka (`100–5000 kg`):** regulacja masy wpływa na odrzut przy eksplozjach, wysokość skoków oraz to, czy pudełko unosi się na ciekłej magmie ($\rho = 2600\text{ kg/m}^3$), czy w niej tonie.
+- **Termodynamika pokoju i środowisko:** model ciśnienia $P_{\text{room}}$ (gaz doskonały), zużycia tlenu $O_2$, pękające okno, zraszacz, deszcz oraz uliczny hydrant generujący ciągły odrzut pary.
+- **Sprzężona aerodynamika (`💨 Wektory` / klawisz `V`):** komin konwekcyjny i radialny napływ powietrza przy ziemi oddziałują realnym oporem na bryły sztywne.
+- **Materiałoznawstwo otoczenia:** samochód z pękającymi oponami (`185°C`) i wybuchem **BLEVE** (`320°C`), wyginająca się od temperatury stalowa latarnia (`>650°C`).
+- **Rozbudowana Piaskownica 3D (8 narzędzi):** balon z wodą (`B`), `🧊 Lód`, ołów, stal, wolfram, skrzynka, `⛽ Kanister BLEVE` oraz `🧯 Gaśnica CO₂` (chłodząca bezpośrednio siatkę termiczną).
+- **Interaktywna Sonda Fizyczna (`🔬 Sonda`):** inspektor raycastingowy pokazujący pod kursorem współrzędne, temperaturę siatki, fazę materii, strumień cieplny $q''$ i prędkość wiatru konwekcyjnego.
 
 ## ⌨️ Sterowanie
 
 | Klawisz / Akcja | Działanie |
 | :--- | :--- |
 | `←` / `→` | Zmiana stopnia mocy (`0 W` – `11 PW`) |
-| `T` | Przełączenie kamery termowizyjnej FLIR Ironbow |
-| `H` | Tryb Kinowy (ukrycie / przywrócenie HUD) |
-| `?` | Otwarcie / zamknięcie okna pomocy i skrótów |
-| `▶ Wycieczka` | Start / pauza automatycznej wycieczki przez wszystkie fazy eksperymentu |
+| `B` | Rzut balonem z wodą w kierunku pudełka |
+| `V` | Pokaż / ukryj wektory 3D przepływu konwekcyjnego |
+| `🔬 Sonda` + ruch myszą | Odczyt lokalnych parametrów fizycznych siatki 32×32 |
+| Suwak masy (`100–5000 kg`) | Zmiana masy pudełka (test wyporności vs tonięcia w magmie) |
+| Przyciski środowiska & piaskownicy | Zraszacz, deszcz, hydrant oraz 8 rzucanych / aktywnych obiektów |
 | Mysz (przeciąganie / scroll) | Obrót i przybliżenie kamery (`OrbitControls`) |
 
 ## 🚀 Uruchomienie lokalne
@@ -42,7 +44,7 @@ Następnie otwórz w przeglądarce adres `http://localhost:8080`.
    ```bash
    git init
    git add .
-   git commit -m "feat: release v4 (Gold Edition — FLIR, Auto-Tour & Charts)"
+   git commit -m "feat: release v5 (Thermodynamics 32x32, Buoyancy & Physics Probe)"
    git branch -M main
    git remote add origin https://github.com/<TWOJ_LOGIN>/<NAZWA_REPO>.git
    git push -u origin main

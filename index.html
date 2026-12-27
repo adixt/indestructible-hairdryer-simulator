@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-<title>Etap 4 (Gold Edition) — Niezniszczalna Suszarka 3D | FLIR & Auto-Tour</title>
+<title>Etap 5 (Termodynamika 32×32, Wyporność & Sonda) — Niezniszczalna Suszarka 3D</title>
 <script type="importmap">
 {
   "imports": {
@@ -14,7 +14,7 @@
 </script>
 <style>
   :root {
-    --bg: #070a11; --panel: rgba(12, 17, 29, 0.84); --border: rgba(110, 145, 210, 0.28);
+    --bg: #070a11; --panel: rgba(12, 17, 29, 0.86); --border: rgba(110, 145, 210, 0.28);
     --text: #e9f0ff; --muted: #93a6cc; --accent: #ff6b2b; --cyan: #6ee7ff; --ok: #34d399; --warn: #fbbf24; --danger: #f43f5e;
     --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
     --sans: system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
@@ -22,107 +22,84 @@
   * { box-sizing: border-box; user-select: none; }
   html, body { margin: 0; padding: 0; width: 100%; height: 100%; overflow: hidden; background: var(--bg); color: var(--text); font-family: var(--sans); }
   canvas { display: block; }
-  .hud { position: fixed; inset: 0; pointer-events: none; z-index: 10; transition: opacity 0.25s; }
-  .hud.cinematic { opacity: 0; }
-  .panel { pointer-events: auto; background: var(--panel); backdrop-filter: blur(10px); border: 1px solid var(--border); border-radius: 12px; padding: 12px 14px; box-shadow: 0 8px 30px rgba(0,0,0,0.45); }
-  .topbar { position: absolute; top: 12px; left: 12px; right: 12px; display: flex; justify-content: space-between; align-items: flex-start; gap: 10px; flex-wrap: wrap; }
-  .row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+  .hud { position: fixed; inset: 0; pointer-events: none; z-index: 10; }
+  .panel { pointer-events: auto; background: var(--panel); backdrop-filter: blur(10px); border: 1px solid var(--border); border-radius: 12px; padding: 11px 13px; box-shadow: 0 8px 30px rgba(0,0,0,0.45); }
+  .topbar { position: absolute; top: 10px; left: 10px; right: 10px; display: flex; justify-content: space-between; align-items: flex-start; gap: 8px; flex-wrap: wrap; }
+  .row { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
   .badge { font-family: var(--mono); font-size: 11px; padding: 3px 8px; border-radius: 999px; background: rgba(255,107,43,0.16); border: 1px solid rgba(255,107,43,0.45); color: #ffb37a; }
-  .btn { pointer-events: auto; font-family: var(--sans); font-size: 12px; font-weight: 600; padding: 6px 11px; border-radius: 8px; border: 1px solid var(--border); background: rgba(22, 31, 52, 0.9); color: var(--text); cursor: pointer; transition: 0.15s; text-decoration: none; display: inline-flex; align-items: center; gap: 5px; }
-  .btn:hover { border-color: var(--cyan); background: rgba(32, 46, 77, 0.95); }
-  .btn.active { border-color: var(--accent); background: rgba(255, 107, 43, 0.25); color: #fff; }
-  .btn.danger { border-color: var(--danger); background: rgba(244, 63, 94, 0.24); color: #ffd5dd; }
+  .btn { pointer-events: auto; font-family: var(--sans); font-size: 11.5px; font-weight: 600; padding: 6px 10px; border-radius: 8px; border: 1px solid var(--border); background: rgba(22, 31, 52, 0.92); color: var(--text); cursor: pointer; transition: 0.15s; text-decoration: none; display: inline-flex; align-items: center; gap: 4px; }
+  .btn:hover { border-color: var(--cyan); background: rgba(32, 46, 77, 0.96); }
+  .btn.active { border-color: var(--accent); background: rgba(255, 107, 43, 0.28); color: #fff; }
+  .btn.danger { border-color: var(--danger); background: rgba(244, 63, 94, 0.25); color: #ffd5dd; }
   .btn.warn { border-color: var(--warn); background: rgba(251, 191, 36, 0.18); color: #fde68a; }
-  .btn.ok { border-color: var(--ok); background: rgba(52, 211, 153, 0.18); color: #a7f3d0; }
-  .telemetry { position: absolute; top: 72px; left: 12px; width: 280px; font-size: 12px; }
-  .kv { display: flex; justify-content: space-between; margin: 4px 0; gap: 8px; }
+  .btn.ok { border-color: var(--ok); background: rgba(52, 211, 153, 0.2); color: #a7f3d0; }
+  .telemetry { position: absolute; top: 68px; left: 10px; width: 285px; font-size: 11.5px; }
+  .kv { display: flex; justify-content: space-between; margin: 3px 0; gap: 8px; }
   .kv span:first-child { color: var(--muted); }
-  .kv strong { font-family: var(--mono); font-size: 12px; color: var(--text); }
-  .story { position: absolute; top: 72px; right: 12px; width: 310px; font-size: 12.5px; line-height: 1.45; }
-  .story h4 { margin: 0 0 6px; font-size: 13.5px; color: var(--cyan); }
-  .dial-bar { position: absolute; bottom: 12px; left: 12px; right: 12px; display: flex; flex-direction: column; gap: 8px; }
-  .power-steps { display: grid; grid-template-columns: repeat(14, minmax(48px, 1fr)); gap: 4px; overflow-x: auto; }
-  .pstep { font-family: var(--mono); font-size: 10.5px; padding: 6px 4px; text-align: center; border-radius: 7px; border: 1px solid var(--border); background: rgba(15, 22, 38, 0.9); color: var(--muted); cursor: pointer; }
+  .kv strong { font-family: var(--mono); font-size: 11.5px; color: var(--text); text-align: right; }
+  .right-col { position: absolute; top: 68px; right: 10px; width: 315px; display: flex; flex-direction: column; gap: 8px; font-size: 12px; }
+  .right-col h4 { margin: 0 0 5px; font-size: 13px; color: var(--cyan); }
+  .dial-bar { position: absolute; bottom: 10px; left: 10px; right: 10px; display: flex; flex-direction: column; gap: 7px; }
+  .power-steps { display: grid; grid-template-columns: repeat(14, minmax(46px, 1fr)); gap: 4px; overflow-x: auto; }
+  .pstep { font-family: var(--mono); font-size: 10px; padding: 5px 3px; text-align: center; border-radius: 6px; border: 1px solid var(--border); background: rgba(15, 22, 38, 0.92); color: var(--muted); cursor: pointer; }
   .pstep:hover { color: #fff; border-color: var(--cyan); }
   .pstep.active { background: linear-gradient(135deg, #ff6b2b, #e85d04); color: #fff; border-color: #ff9f68; font-weight: 700; }
-  .pstep.pw { border-color: rgba(244,63,94,0.6); color: #fda4af; }
+  .pstep.pw { border-color: rgba(244,63,94,0.65); color: #fda4af; }
   .slider { width: 100%; accent-color: var(--accent); cursor: pointer; }
   .small { font-size: 11px; color: var(--muted); }
-  .cinematic-hint { position: fixed; bottom: 10px; right: 12px; z-index: 20; font-family: var(--mono); font-size: 11px; color: rgba(255,255,255,0.55); pointer-events: none; display: none; }
-  .cinematic-hint.show { display: block; }
-  
-    canvas.flir { filter: contrast(1.45) saturate(2.4) hue-rotate(-32deg) brightness(1.08); }
-    .charts-panel { position: absolute; right: 12px; bottom: 112px; width: 310px; display: flex; flex-direction: column; gap: 8px; }
-    .charts-panel canvas { width: 100%; height: 92px; background: rgba(5, 8, 15, 0.9); border: 1px solid var(--border); border-radius: 8px; }
-    .flir-legend { position: absolute; left: 12px; bottom: 112px; width: 220px; display: none; }
-    .flir-legend.show { display: block; }
-    .flir-bar { height: 10px; border-radius: 6px; background: linear-gradient(90deg, #0b0426, #5e1179, #c83e4d, #f99621, #fcfdbf); margin: 6px 0 3px; }
-    .modal { position: fixed; inset: 0; background: rgba(4,6,12,0.78); z-index: 50; display: none; place-items: center; }
-    .modal.show { display: grid; }
-    .modal-box { width: min(540px, 92vw); }
-    
+  .chart-canvas { width: 100%; height: 105px; background: #050811; border: 1px solid var(--border); border-radius: 8px; display: block; }
+  .sandbox{position:absolute;left:10px;bottom:106px;max-width:650px;display:flex;gap:5px;flex-wrap:wrap;}
 </style>
 </head>
 <body>
 
-<div class="hud" id="hud">
+<div class="hud">
   <div class="topbar">
     <div class="panel row">
-      <span class="badge">v4.0 • ETAP 4 (GOLD EDITION)</span>
-      <button class="btn ok" id="btnTour">▶ Wycieczka</button>
-      <button class="btn" id="btnFlir">🌡️ FLIR (T)</button>
-      <button class="btn" id="btnCharts">📈 Wykresy</button>
-      <button class="btn" id="btnCine">🎬 Kinowy (H)</button>
+      <span class="badge">v5.0 • ETAP 5 (TERMODYNAMIKA 32×32)</span>
+      <button class="btn" id="btnVectors">💨 Wektory (V)</button>
+      <button class="btn" id="btnProbe">🔬 Sonda: OFF</button>
+      <button class="btn" id="btnSprinkler">🚿 Zraszacz</button>
+      <button class="btn" id="btnRain">🌧️ Deszcz</button>
+      <button class="btn" id="btnHydrant">🚒 Hydrant</button>
     </div>
     <div class="panel row">
       <button class="btn" id="btnAudio">🔇 Audio</button>
-      <input type="range" id="volSlider" min="0" max="1" step="0.05" value="0.4" style="width:68px;" title="Głośność" />
-      <canvas id="audioViz" width="76" height="22" style="background:#050811;border-radius:5px;border:1px solid var(--border);"></canvas>
-      <select id="qualSel" class="btn" style="padding:5px 8px;">
-        <option value="auto">Jakość: Auto</option>
-        <option value="high">Wysoka</option>
-        <option value="med">Średnia</option>
-        <option value="low">Niska</option>
-      </select>
-      <span class="badge" id="fpsBadge">60 FPS</span>
-      <button class="btn" id="btnHelp">?</button>
+      <button class="btn" id="btnReset">↺ Reset</button>
     </div>
   </div>
 
   <div class="panel telemetry">
-    <div class="kv"><span>Akt / Scena</span><strong id="tAct">Akt I: Pokój</strong></div>
-    <div class="kv"><span>Moc</span><strong id="tPower">1.875 kW</strong></div>
-    <div class="kv"><span>Temperatura</span><strong id="tTemp">20 °C</strong></div>
-    <div class="kv"><span>Wysokość</span><strong id="tAlt">0.5 m</strong></div>
-    <div class="kv"><span>Prędkość</span><strong id="tVel">0 m/s</strong></div>
-    <div class="kv"><span>Tłumienie w próżni</span><strong id="tVac">100% dźwięku</strong></div>
-    <div class="kv"><span>Tryb kamery</span><strong id="tCam">Optyczny AgX HDR</strong></div>
+    <div class="kv"><span>Moc / Temperatura</span><strong id="tPowT">1.875 kW / 20°C</strong></div>
+    <div class="kv"><span>Masa pudełka (ρ magmy 2600)</span><strong id="tMass">1200 kg</strong></div>
+    <input type="range" id="massSlider" min="100" max="5000" step="100" value="1200" class="slider" />
+    <div class="kv"><span>Wyporność w magmie</span><strong id="tBuoy">Unosi się (ρ &lt; 2600)</strong></div>
+    <div class="kv"><span>Ciśnienie pokoju P</span><strong id="tPress">101.3 kPa</strong></div>
+    <div class="kv"><span>Poziom tlenu O₂</span><strong id="tO2">20.9%</strong></div>
+    <div class="kv"><span>Okno / Auto / Latarnia</span><strong id="tEnv">Całe / OK / Prosta</strong></div>
+    <div class="kv"><span>Głębokość krateru (32×32)</span><strong id="tCrater">0.00 m</strong></div>
   </div>
 
-  <div class="panel story">
-    <div class="row" style="justify-content:space-between; margin-bottom:6px;">
-      <h4 id="sTitle" style="margin:0;">1.875 kW — Grzejnik</h4>
-      <svg width="46" height="36" viewBox="0 0 60 46" aria-label="xkcd style icon">
-        <rect x="20" y="16" width="20" height="20" fill="none" stroke="#e9f0ff" stroke-width="2" />
-        <path d="M24 12 Q26 6 24 2 M30 12 Q32 6 30 2 M36 12 Q38 6 36 2" fill="none" stroke="#ff6b2b" stroke-width="1.8" />
-        <circle cx="10" cy="24" r="4" fill="none" stroke="#e9f0ff" stroke-width="1.8" />
-        <path d="M10 28 L10 38 M10 31 L16 29 M10 38 L7 44 M10 38 L13 44" stroke="#e9f0ff" stroke-width="1.8" />
-      </svg>
+  <div class="right-col">
+    <div class="panel">
+      <h4>🔬 Sonda Fizyczna (najedź myszą)</h4>
+      <div class="kv"><span>Punkt (x, z)</span><strong id="pPos">—</strong></div>
+      <div class="kv"><span>Temperatura siatki</span><strong id="pTemp">—</strong></div>
+      <div class="kv"><span>Faza materii</span><strong id="pPhase">—</strong></div>
+      <div class="kv"><span>Strumień q''</span><strong id="pFlux">—</strong></div>
+      <div class="kv"><span>Prędkość konwekcji</span><strong id="pWind">—</strong></div>
     </div>
-    <div id="sDesc">Gold Edition: włącz Wycieczkę z przewodnikiem (▶) lub przełącz na kamerę termowizyjną FLIR Ironbow (T).</div>
   </div>
 
-  <div class="panel flir-legend" id="flirLegend">
-    <div class="small"><strong>FLIR IRONBOW — Skala Termowizji</strong></div>
-    <div class="flir-bar"></div>
-    <div class="kv" style="margin:0;"><span class="small">20°C</span><span class="small" id="flirMid">1200°C</span><span class="small" id="flirMax">5000°C+</span></div>
-  </div>
-
-  <div class="panel charts-panel" id="chartsPanel">
-    <div class="small"><strong>Krzywa Stefana–Boltzmanna (log T)</strong></div>
-    <canvas id="chartTemp" width="280" height="92"></canvas>
-    <div class="small"><strong>Wysokość vs Linia Kármána (100 km)</strong></div>
-    <canvas id="chartAlt" width="280" height="92"></canvas>
+  <div class="panel sandbox">
+    <button class="btn warn" data-sp="balloon">💧 Balon (B)</button>
+    <button class="btn" data-sp="ice">🧊 Lód</button>
+    <button class="btn" data-sp="lead">🧱 Ołów</button>
+    <button class="btn" data-sp="steel">🔩 Stal</button>
+    <button class="btn" data-sp="tungsten">🛡️ Wolfram</button>
+    <button class="btn" data-sp="crate">📦 Skrzynka</button>
+    <button class="btn danger" data-sp="bleve">⛽ Kanister BLEVE</button>
+    <button class="btn ok" data-sp="co2">🧯 Gaśnica CO₂</button>
   </div>
 
   <div class="panel dial-bar">
@@ -131,63 +108,38 @@
   </div>
 </div>
 
-<div class="cinematic-hint" id="cineHint">Tryb Kinowy — naciśnij H, aby przywrócić HUD</div>
-
-<div class="modal" id="helpModal">
-  <div class="panel modal-box">
-    <div class="row" style="justify-content:space-between; margin-bottom:10px;">
-      <strong>❓ Pomoc i Skróty — Gold Edition</strong>
-      <button class="btn" id="closeHelp">✕</button>
-    </div>
-    <div class="small" style="line-height:1.7;">
-      • <code>←</code> / <code>→</code> — zmiana stopnia mocy (0 W → 11 PW)<br>
-      • <code>T</code> — przełącznik kamery termowizyjnej FLIR Ironbow<br>
-      • <code>H</code> — Tryb Kinowy (ukrycie interfejsu do zrzutów ekranu)<br>
-      • <code>▶ Wycieczka</code> — automatyczny przelot przez cały eksperyment <i>What If? #35</i><br>
-      • <code>?</code> — otwarcie/zamknięcie tego okna
-    </div>
-  </div>
-</div>
-
 <script type="module">
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 
 const POWER_STEPS = [
-  { p: 0,       label: "0 W",       tag: "Wyłączona", note: "Suszarka wyłączona. Pudełko stygnie przez konwekcję i promieniowanie T⁴." },
-  { p: 1.875e3, label: "1.875 kW",  tag: "Grzejnik",  note: "Moc zwykłej suszarki. Temperatura obudowy stabilizuje się ok. 60°C — przyjemnie ciepły grzejnik." },
-  { p: 1.875e4, label: "18.75 kW",  tag: "Piec",      note: "10× mocniej (~220°C). Podłoga zaczyna się przypalać, a powietrze wyraźnie drga." },
-  { p: 1.875e5, label: "187.5 kW",  tag: "Żar",       note: "Ok. 600°C — ciemnoczerwona poświata. Topnieje ołów, drewno i meble stają w płomieniach." },
-  { p: 1.875e6, label: "1.875 MW",  tag: "Lawa",      note: "Ok. 1250°C — temperatura lawy. Topi się aluminium, beton pęka i zaczyna się topić." },
-  { p: 1.875e7, label: "18.75 MW",  tag: "Stal",      note: "Ok. 2350°C — stal płynie jak woda. Ze znanych metali wytrzymuje tylko wolfram." },
-  { p: 1.875e8, label: "187.5 MW",  tag: "Biel",      note: "Pudełko świeci oślepiającą bielą (~4200°C). Rzuć balonem z wodą, by wywołać eksplozję pary!" },
-  { p: 1.875e9, label: "1.875 GW",  tag: "Krater",    note: "Jezioro lawy pod pudełkiem, samozapłon otoczenia w promieniu kilkudziesięciu metrów." },
-  { p: 1.875e10,label: "18.75 GW",  tag: "Start",     note: "Prąd wznoszący dorównuje startowi wahadłowca. Wyrzuty gazów podrzucają pudełko." },
-  { p: 1.875e11,label: "187.5 GW",  tag: "Skoki",     note: "Podłoże odparowuje w ułamku sekundy — pudełko zaczyna odbijać się od atmosfery." },
-  { p: 1.875e12,label: "1.875 TW",  tag: "Fale",      note: "Moc dziesiątek ton TNT na sekundę. Fale uderzeniowe z obłokiem Wilsona przy każdym odbiciu." },
-  { p: 1.875e13,label: "18.75 TW",  tag: "Kontynent", note: "Balistyczne skoki nad kontynentem na poduszce z odparowanej skały i plazmy." },
-  { p: 1.875e14,label: "187.5 TW",  tag: "Plazma",    note: "Moc broni termojądrowej co sekundę. Kula plazmy UV/X-Ray rozświetla niebo." },
-  { p: 1.1e16,  label: "11 PW",     tag: "Kosmos",    note: "FINAŁ WHAT IF?: Armata parowa wyrzuca pudełko z prędkością ucieczki (>11.2 km/s) w kosmos!" }
+  { p: 0,       label: "0 W",       tag: "Wyłączona" },
+  { p: 1.875e3, label: "1.875 kW",  tag: "Grzejnik" },
+  { p: 1.875e4, label: "18.75 kW",  tag: "Piec" },
+  { p: 1.875e5, label: "187.5 kW",  tag: "Żar" },
+  { p: 1.875e6, label: "1.875 MW",  tag: "Lawa" },
+  { p: 1.875e7, label: "18.75 MW",  tag: "Stal" },
+  { p: 1.875e8, label: "187.5 MW",  tag: "Biel" },
+  { p: 1.875e9, label: "1.875 GW",  tag: "Krater" },
+  { p: 1.875e10,label: "18.75 GW",  tag: "Start" },
+  { p: 1.875e11,label: "187.5 GW",  tag: "Skoki" },
+  { p: 1.875e12,label: "1.875 TW",  tag: "Fale" },
+  { p: 1.875e13,label: "18.75 TW",  tag: "Kontynent" },
+  { p: 1.875e14,label: "187.5 TW",  tag: "Plazma" },
+  { p: 1.1e16,  label: "11 PW",     tag: "Kosmos" }
 ];
-
-const SIGMA = 5.670374419e-8;
-const AREA_BOX = 6.0;
-const T_AMB = 293.15;
+const SIGMA = 5.670374419e-8, AREA_BOX = 6.0, T_AMB = 293.15;
 
 function stepThermodynamics(T, P, dt, cBox = 65000, hMult = 1.0) {
-  const sub = 6;
-  const hdt = Math.min(dt, 0.05) / sub;
+  const sub = 6, hdt = Math.min(dt, 0.05) / sub;
   let cur = T;
   for (let i = 0; i < sub; i++) {
     const dT = Math.max(0, cur - T_AMB);
     const hConv = (8.5 + 1.8 * Math.pow(dT, 0.33)) * hMult;
     const qRad = 0.92 * SIGMA * AREA_BOX * (Math.pow(cur, 4) - Math.pow(T_AMB, 4));
     const qConv = hConv * AREA_BOX * (cur - T_AMB);
-    // Adaptive thermal capacitance at extreme energies so UI responds smoothly
     const effC = cBox * (1 + Math.pow(Math.max(0, P) / 1e7, 0.55));
-    const rate = (P - qRad - qConv) / effC;
-    cur = Math.max(T_AMB, cur + rate * hdt);
-    // Clamp close to theoretical equilibrium for numerical stability
+    cur = Math.max(T_AMB, cur + ((P - qRad - qConv) / effC) * hdt);
     const tEq = Math.pow(Math.max(0, P) / (0.92 * SIGMA * AREA_BOX) + Math.pow(T_AMB, 4), 0.25);
     if (P > 1e5 && cur > tEq * 1.05) cur = tEq;
   }
@@ -195,8 +147,7 @@ function stepThermodynamics(T, P, dt, cBox = 65000, hMult = 1.0) {
 }
 
 function kelvinToRGB(K) {
-  // Smooth physical blackbody ramp from dark metal (<750K) through red, orange, yellow, white, blue-white plasma
-  if (K < 700) return { r: 0.16, g: 0.18, b: 0.22, glow: 0 };
+  if (K < 700) return { r: 0.17, g: 0.20, b: 0.25, glow: 0 };
   const t = Math.min(40000, K) / 100;
   let r, g, b;
   if (t <= 66) {
@@ -209,143 +160,69 @@ function kelvinToRGB(K) {
     b = 255;
   }
   const fade = Math.min(1, (K - 700) / 450);
-  const glow = Math.min(12, Math.pow(Math.max(0, (K - 700) / 900), 1.35));
-  return {
-    r: 0.16 * (1 - fade) + (r / 255) * fade,
-    g: 0.18 * (1 - fade) + (g / 255) * fade,
-    b: 0.22 * (1 - fade) + (b / 255) * fade,
-    glow
-  };
+  const glow = Math.min(14, Math.pow(Math.max(0, (K - 700) / 900), 1.35));
+  return { r: 0.17*(1-fade)+(r/255)*fade, g: 0.2*(1-fade)+(g/255)*fade, b: 0.25*(1-fade)+(b/255)*fade, glow };
 }
 
 function fmtPower(p) {
   if (p === 0) return "0 W";
-  const units = ["W","kW","MW","GW","TW","PW"];
-  let idx = 0, v = p;
-  while (v >= 1000 && idx < units.length - 1) { v /= 1000; idx++; }
-  return (v >= 100 ? v.toFixed(1) : v >= 10 ? v.toFixed(2) : v.toFixed(3)) + " " + units[idx];
+  const u = ["W","kW","MW","GW","TW","PW"]; let i = 0, v = p;
+  while (v >= 1000 && i < u.length - 1) { v /= 1000; i++; }
+  return (v >= 100 ? v.toFixed(1) : v >= 10 ? v.toFixed(2) : v.toFixed(3)) + " " + u[i];
 }
-
 function fmtTemp(K) {
   const c = K - 273.15;
-  if (c > 1e4) return (c / 1000).toFixed(1) + " tys. °C (" + (K/1000).toFixed(1) + " kK)";
-  return Math.round(c).toLocaleString("pl-PL") + " °C";
-}
-
-function fmtTNT(p) {
-  const tntPerSec = p / 4.184e9;
-  if (tntPerSec < 1e-6) return "—";
-  if (tntPerSec < 1e-3) return (tntPerSec * 1e6).toFixed(1) + " g TNT/s";
-  if (tntPerSec < 1) return (tntPerSec * 1e3).toFixed(2) + " kg TNT/s";
-  if (tntPerSec < 1e3) return tntPerSec.toFixed(2) + " t TNT/s";
-  if (tntPerSec < 1e6) return (tntPerSec / 1e3).toFixed(2) + " kt TNT/s";
-  return (tntPerSec / 1e6).toFixed(2) + " Mt TNT/s";
+  return c > 1e4 ? (c/1000).toFixed(1) + " tys. °C" : Math.round(c).toLocaleString("pl-PL") + " °C";
 }
 
 class ProceduralAudio {
-  constructor() {
-    this.ctx = null; this.enabled = false; this.volume = 0.4;
-    this.analyser = null; this.master = null;
-    this.humGain = null; this.roarGain = null; this.crackleGain = null; this.roarFilter = null;
-  }
+  constructor() { this.ctx = null; this.enabled = false; this.volume = 0.38; }
   init() {
     if (this.ctx) { if (this.ctx.state === "suspended") this.ctx.resume(); return; }
     const AC = window.AudioContext || window.webkitAudioContext;
-    this.ctx = new AC();
-    this.master = this.ctx.createGain();
-    this.master.gain.value = this.volume;
-    this.analyser = this.ctx.createAnalyser();
-    this.analyser.fftSize = 64;
-    this.master.connect(this.analyser);
-    this.analyser.connect(this.ctx.destination);
-
-    // Hairdryer hum oscillator
-    const osc = this.ctx.createOscillator();
-    osc.type = "sawtooth"; osc.frequency.value = 118;
-    const oscF = this.ctx.createBiquadFilter(); oscF.type = "lowpass"; oscF.frequency.value = 320;
-    this.humGain = this.ctx.createGain(); this.humGain.gain.value = 0;
-    osc.connect(oscF); oscF.connect(this.humGain); this.humGain.connect(this.master);
-    osc.start();
-
-    // Broadband pink/brown noise for fire/rocket roar
+    this.ctx = new AC(); this.master = this.ctx.createGain(); this.master.gain.value = this.volume;
+    this.master.connect(this.ctx.destination);
     const buf = this.ctx.createBuffer(1, this.ctx.sampleRate * 2, this.ctx.sampleRate);
-    const data = buf.getChannelData(0);
-    let last = 0;
-    for (let i = 0; i < data.length; i++) {
-      const w = Math.random() * 2 - 1;
-      last = (last + 0.04 * w) / 1.04;
-      data[i] = last * 3.2;
-    }
-    const noise = this.ctx.createBufferSource();
-    noise.buffer = buf; noise.loop = true;
-    this.roarFilter = this.ctx.createBiquadFilter(); this.roarFilter.type = "lowpass"; this.roarFilter.frequency.value = 180;
-    this.roarGain = this.ctx.createGain(); this.roarGain.gain.value = 0;
-    noise.connect(this.roarFilter); this.roarFilter.connect(this.roarGain); this.roarGain.connect(this.master);
-    noise.start();
-
-    // High-freq crackle/sizzle
-    const buf2 = this.ctx.createBuffer(1, this.ctx.sampleRate * 2, this.ctx.sampleRate);
-    const d2 = buf2.getChannelData(0);
-    for (let i = 0; i < d2.length; i++) d2[i] = (Math.random() > 0.96 ? (Math.random() * 2 - 1) : 0);
-    const n2 = this.ctx.createBufferSource(); n2.buffer = buf2; n2.loop = true;
-    const bp = this.ctx.createBiquadFilter(); bp.type = "bandpass"; bp.frequency.value = 2400;
-    this.crackleGain = this.ctx.createGain(); this.crackleGain.gain.value = 0;
-    n2.connect(bp); bp.connect(this.crackleGain); this.crackleGain.connect(this.master);
-    n2.start();
+    const d = buf.getChannelData(0); let l = 0;
+    for (let i=0;i<d.length;i++){ l=(l+0.04*(Math.random()*2-1))/1.04; d[i]=l*3; }
+    const n = this.ctx.createBufferSource(); n.buffer = buf; n.loop = true;
+    this.f = this.ctx.createBiquadFilter(); this.f.type="lowpass"; this.f.frequency.value=200;
+    this.g = this.ctx.createGain(); this.g.gain.value=0;
+    n.connect(this.f); this.f.connect(this.g); this.g.connect(this.master); n.start();
   }
   toggle() {
-    this.enabled = !this.enabled;
-    if (this.enabled) this.init();
+    this.enabled = !this.enabled; if (this.enabled) this.init();
     if (this.master) this.master.gain.setTargetAtTime(this.enabled ? this.volume : 0, this.ctx.currentTime, 0.05);
     return this.enabled;
   }
-  setVolume(v) {
-    this.volume = v;
-    if (this.master && this.enabled) this.master.gain.setTargetAtTime(v, this.ctx.currentTime, 0.04);
-  }
-  update(power, tempK, vacuumFactor = 1.0) {
+  update(P, vac = 1.0) {
     if (!this.ctx || !this.enabled) return;
-    const t = this.ctx.currentTime;
-    const logP = power > 0 ? Math.log10(power) : 0;
-    const hum = power > 0 ? Math.min(0.18, 0.05 + Math.max(0, logP - 3) * 0.012) : 0;
-    const roar = power > 1e5 ? Math.min(0.65, (logP - 5) * 0.065) : 0;
-    const crackle = tempK > 550 ? Math.min(0.35, (tempK - 550) / 3000) : 0;
-    this.humGain.gain.setTargetAtTime(hum * vacuumFactor, t, 0.08);
-    this.roarGain.gain.setTargetAtTime(roar * vacuumFactor, t, 0.08);
-    this.crackleGain.gain.setTargetAtTime(crackle * vacuumFactor, t, 0.08);
-    this.roarFilter.frequency.setTargetAtTime(120 + Math.min(1800, Math.max(0, logP - 5) * 160), t, 0.1);
+    const lp = P > 0 ? Math.log10(P) : 0;
+    this.g.gain.setTargetAtTime(Math.min(0.6, Math.max(0, (lp - 3) * 0.05)) * vac, this.ctx.currentTime, 0.08);
+    this.f.frequency.setTargetAtTime(140 + Math.max(0, lp - 3) * 140, this.ctx.currentTime, 0.1);
   }
-  boom(strength = 1.0, freq = 65, dur = 0.7) {
+  boom(str = 1, freq = 60, dur = 0.8) {
     if (!this.ctx || !this.enabled) return;
-    const t = this.ctx.currentTime;
-    const osc = this.ctx.createOscillator();
-    const g = this.ctx.createGain();
-    osc.type = "sine"; osc.frequency.setValueAtTime(freq, t);
-    osc.frequency.exponentialRampToValueAtTime(18, t + dur);
-    g.gain.setValueAtTime(Math.min(0.85, 0.35 * strength), t);
-    g.gain.exponentialRampToValueAtTime(0.001, t + dur);
-    osc.connect(g); g.connect(this.master);
-    osc.start(t); osc.stop(t + dur);
+    const t = this.ctx.currentTime, o = this.ctx.createOscillator(), g = this.ctx.createGain();
+    o.type = "sine"; o.frequency.setValueAtTime(freq, t); o.frequency.exponentialRampToValueAtTime(16, t + dur);
+    g.gain.setValueAtTime(Math.min(0.9, 0.38 * str), t); g.gain.exponentialRampToValueAtTime(0.001, t + dur);
+    o.connect(g); g.connect(this.master); o.start(t); o.stop(t + dur);
   }
-  hiss(dur = 0.6, freq = 3200, gainAmt = 0.25) {
+  hiss(dur = 0.5, freq = 3000, vol = 0.25) {
     if (!this.ctx || !this.enabled) return;
-    const t = this.ctx.currentTime;
-    const buf = this.ctx.createBuffer(1, Math.floor(this.ctx.sampleRate * dur), this.ctx.sampleRate);
-    const d = buf.getChannelData(0);
-    for (let i = 0; i < d.length; i++) d[i] = (Math.random() * 2 - 1) * (1 - i / d.length);
-    const src = this.ctx.createBufferSource(); src.buffer = buf;
-    const bp = this.ctx.createBiquadFilter(); bp.type = "bandpass"; bp.frequency.value = freq;
-    const g = this.ctx.createGain(); g.gain.value = gainAmt;
-    src.connect(bp); bp.connect(g); g.connect(this.master);
-    src.start(t);
+    const t = this.ctx.currentTime, b = this.ctx.createBuffer(1, Math.floor(this.ctx.sampleRate*dur), this.ctx.sampleRate);
+    const d = b.getChannelData(0); for (let i=0;i<d.length;i++) d[i]=(Math.random()*2-1)*(1-i/d.length);
+    const s = this.ctx.createBufferSource(); s.buffer = b;
+    const f = this.ctx.createBiquadFilter(); f.type="bandpass"; f.frequency.value=freq;
+    const g = this.ctx.createGain(); g.gain.value=vol;
+    s.connect(f); f.connect(g); g.connect(this.master); s.start(t);
   }
 }
 
 const scene = new THREE.Scene();
-scene.background = new THREE.Color(0x0b101d);
-const camera = new THREE.PerspectiveCamera(56, innerWidth/innerHeight, 0.1, 2500);
-camera.position.set(6, 4.5, 7.5);
-
+scene.background = new THREE.Color(0x0c1322);
+const camera = new THREE.PerspectiveCamera(56, innerWidth/innerHeight, 0.1, 600);
+camera.position.set(-7.5, 6.2, 11.5);
 const renderer = new THREE.WebGLRenderer({ antialias: true });
 renderer.setSize(innerWidth, innerHeight);
 renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
@@ -353,225 +230,327 @@ renderer.toneMapping = THREE.ACESFilmicToneMapping;
 document.body.appendChild(renderer.domElement);
 
 const controls = new OrbitControls(camera, renderer.domElement);
-controls.enableDamping = true;
-scene.add(new THREE.AmbientLight(0x7d92bc, 0.65));
-const sun = new THREE.DirectionalLight(0xfff1dc, 1.3); sun.position.set(20, 35, 18); scene.add(sun);
+controls.enableDamping = true; controls.target.set(3, 1, 0);
+scene.add(new THREE.AmbientLight(0x7c93bf, 0.7));
+const sun = new THREE.DirectionalLight(0xfff4e0, 1.3); sun.position.set(16, 25, 14); scene.add(sun);
 
-// Multi-act world visible continuously as altitude rises
-const ground = new THREE.Mesh(new THREE.PlaneGeometry(300, 300), new THREE.MeshStandardMaterial({ color: 0x263142, roughness: 0.9 }));
-ground.rotation.x = -Math.PI / 2; scene.add(ground);
+// 32x32 2.5D Thermal, Phase & Crater Grid covering 24x24 m centered at (4, 0)
+const N = 32, SIZE = 24, CX = 4;
+const gridT = new Float32Array(N * N).fill(T_AMB);
+const gridT2 = new Float32Array(N * N);
+const gridH = new Float32Array(N * N).fill(0); // crater depth
+const gridWater = new Float32Array(N * N).fill(0);
 
-const lava = new THREE.Mesh(new THREE.CircleGeometry(14, 48), new THREE.MeshBasicMaterial({ color: 0xff4500, transparent: true, opacity: 0 }));
-lava.rotation.x = -Math.PI / 2; lava.position.y = 0.04; scene.add(lava);
+const gGeo = new THREE.PlaneGeometry(SIZE, SIZE, N - 1, N - 1);
+gGeo.rotateX(-Math.PI / 2);
+gGeo.translate(CX, 0, 0);
+const gCol = new Float32Array(N * N * 3);
+gGeo.setAttribute('color', new THREE.BufferAttribute(gCol, 3));
+const gridMesh = new THREE.Mesh(gGeo, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.88 }));
+scene.add(gridMesh);
 
-// Subtle room & street context
-const roomOutline = new THREE.LineSegments(
-  new THREE.EdgesGeometry(new THREE.BoxGeometry(6, 3.2, 6)),
-  new THREE.LineBasicMaterial({ color: 0x64748b, transparent: true, opacity: 0.55 })
-);
-roomOutline.position.y = 1.6; scene.add(roomOutline);
+// Room walls (x in [-4, 2], z in [-3, 3]) + breakable window on -Z wall
+const wMat = new THREE.MeshStandardMaterial({ color: 0xcbd5e1, roughness: 0.85, transparent: true, opacity: 0.55 });
+const wLeft = new THREE.Mesh(new THREE.BoxGeometry(0.16, 3, 6), wMat); wLeft.position.set(-4, 1.5, 0); scene.add(wLeft);
+const wBack = new THREE.Mesh(new THREE.BoxGeometry(6, 3, 0.16), wMat); wBack.position.set(-1, 1.5, -3); scene.add(wBack);
+const winPane = new THREE.Mesh(new THREE.BoxGeometry(2.2, 1.4, 0.08), new THREE.MeshPhysicalMaterial({ color: 0x93c5fd, transparent: true, opacity: 0.55 }));
+winPane.position.set(-1, 1.6, -2.92); scene.add(winPane);
 
-const planet = new THREE.Mesh(new THREE.SphereGeometry(85, 64, 64), new THREE.MeshStandardMaterial({ color: 0x164e87, roughness: 0.7 }));
-planet.position.set(0, -86, 0); planet.visible = false; scene.add(planet);
+// Street car (tires pop @185°C, BLEVE @320°C), street lamp (bends >650°C), hydrant
+const car = new THREE.Group();
+const carBody = new THREE.Mesh(new THREE.BoxGeometry(2.1, 0.85, 4.2), new THREE.MeshStandardMaterial({ color: 0xdc2626, metalness: 0.4 }));
+carBody.position.y = 0.7; car.add(carBody);
+const tires = [];
+for (const [tx, tz] of [[-1, -1.3], [1, -1.3], [-1, 1.3], [1, 1.3]]) {
+  const t = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.32, 0.25, 12), new THREE.MeshStandardMaterial({ color: 0x111827 }));
+  t.rotation.z = Math.PI / 2; t.position.set(tx, 0.32, tz); car.add(t); tires.push(t);
+}
+car.position.set(9.5, 0, -1.5); scene.add(car);
 
+const lampPivot = new THREE.Group(); lampPivot.position.set(6.8, 0, 3.8);
+const lampPole = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.11, 5.2, 10), new THREE.MeshStandardMaterial({ color: 0x94a3b8, metalness: 0.8 }));
+lampPole.position.y = 2.6; lampPivot.add(lampPole); scene.add(lampPivot);
+
+const hydrant = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.22, 0.85, 10), new THREE.MeshStandardMaterial({ color: 0xef4444 }));
+hydrant.position.set(5.5, 0.42, -3.6); scene.add(hydrant);
+
+// Coupled 3D aerodynamics vector arrows (V)
+const vecGroup = new THREE.Group(); vecGroup.visible = false; scene.add(vecGroup);
+const arrows = [];
+for (let ix = -3; ix <= 3; ix++) {
+  for (let iz = -3; iz <= 3; iz++) {
+    const a = new THREE.ArrowHelper(new THREE.Vector3(0, 1, 0), new THREE.Vector3(ix * 2.2, 0.4, iz * 2.2), 1.0, 0x38bdf8);
+    vecGroup.add(a); arrows.push(a);
+  }
+}
+
+// Indestructible box
 const boxMat = new THREE.MeshStandardMaterial({ color: 0x3b4456, metalness: 0.75, roughness: 0.25 });
 const boxMesh = new THREE.Mesh(new THREE.BoxGeometry(1, 1, 1), boxMat);
-boxMesh.position.y = 0.55; scene.add(boxMesh);
-const boxLight = new THREE.PointLight(0xff8844, 0, 90); boxMesh.add(boxLight);
+boxMesh.position.set(-1, 0.5, 0); scene.add(boxMesh);
+const boxLight = new THREE.PointLight(0xff8844, 0, 75); boxMesh.add(boxLight);
 
-// Particles
-const pCount = 700;
-const pArr = new Float32Array(pCount * 3);
-for (let i=0;i<pCount;i++){ pArr[i*3]=(Math.random()-0.5)*3; pArr[i*3+1]=Math.random()*5; pArr[i*3+2]=(Math.random()-0.5)*3; }
-const pGeo = new THREE.BufferGeometry(); pGeo.setAttribute('position', new THREE.BufferAttribute(pArr, 3));
-const pMat = new THREE.PointsMaterial({ color: 0xffaa44, size: 0.16, transparent: true, opacity: 0.65, blending: THREE.AdditiveBlending, depthWrite: false });
-scene.add(new THREE.Points(pGeo, pMat));
-
-// State & charts
-let stepIdx = 1, tempK = T_AMB, altM = 0.5, velMS = 0, flir = false, cine = false, tour = false, tourT = 0;
-const histTemp = [], histAlt = [];
+// State
+let stepIdx = 1, tempK = T_AMB, boxMass = 1200;
+const boxVel = new THREE.Vector3();
+let roomP = 101.3, roomO2 = 20.9, winBroken = false, carTiresPop = false, carBleve = false, carTemp = T_AMB, lampBend = 0;
+let sprinklerOn = false, rainOn = false, hydrantOn = false, probeOn = false;
+const bodies = [];
 const audio = new ProceduralAudio();
 
+function gridIdx(x, z) {
+  const gx = Math.floor(((x - (CX - SIZE/2)) / SIZE) * (N - 1));
+  const gz = Math.floor(((z + SIZE/2) / SIZE) * (N - 1));
+  if (gx < 0 || gx >= N || gz < 0 || gz >= N) return -1;
+  return gz * N + gx;
+}
+
+function getWindAt(pos, P) {
+  const dx = pos.x - boxMesh.position.x, dz = pos.z - boxMesh.position.z;
+  const r = Math.hypot(dx, dz) + 0.3;
+  const strength = Math.max(0, Math.log10(Math.max(1e3, P)) - 3) * 3.5;
+  if (r < 2.2) return new THREE.Vector3(0, strength * 1.8, 0);
+  // Radial inflow near ground, upward plume near box
+  const inflow = strength * 0.9 / (1 + r * 0.35);
+  return new THREE.Vector3(-dx / r * inflow, strength * 0.6 * Math.exp(-r * 0.25), -dz / r * inflow);
+}
+
+// UI wiring
 const stepsEl = document.getElementById('powerSteps');
 const slider = document.getElementById('powerSlider');
 POWER_STEPS.forEach((s, i) => {
   const b = document.createElement('button');
-  b.className = 'pstep' + (i === 13 ? ' pw' : '');
-  b.textContent = s.label;
-  b.onclick = () => { tour = false; document.getElementById('btnTour').textContent = '▶ Wycieczka'; setPowerStep(i); };
-  stepsEl.appendChild(b);
+  b.className = 'pstep' + (i === 13 ? ' pw' : ''); b.textContent = s.label;
+  b.onclick = () => setPowerStep(i); stepsEl.appendChild(b);
 });
-
 function setPowerStep(i) {
-  stepIdx = Math.max(0, Math.min(13, i));
-  slider.value = stepIdx;
+  stepIdx = Math.max(0, Math.min(13, i)); slider.value = stepIdx;
   [...stepsEl.children].forEach((c, idx) => c.classList.toggle('active', idx === stepIdx));
-  const st = POWER_STEPS[stepIdx];
-  document.getElementById('sTitle').textContent = `${st.label} — ${st.tag}`;
-  document.getElementById('sDesc').textContent = st.note;
-  if (stepIdx === 13) { velMS = 12800; audio.boom(1.8, 40, 1.5); }
 }
 setPowerStep(1);
 slider.oninput = e => setPowerStep(parseInt(e.target.value, 10));
-
-function toggleFlir() {
-  flir = !flir;
-  renderer.domElement.classList.toggle('flir', flir);
-  document.getElementById('flirLegend').classList.toggle('show', flir);
-  document.getElementById('btnFlir').classList.toggle('active', flir);
-  document.getElementById('tCam').textContent = flir ? 'FLIR Ironbow' : 'Optyczny AgX HDR';
-}
-function toggleCine() {
-  cine = !cine;
-  document.getElementById('hud').classList.toggle('cinematic', cine);
-  document.getElementById('cineHint').classList.toggle('show', cine);
-}
-
-document.getElementById('btnFlir').onclick = toggleFlir;
-document.getElementById('btnCine').onclick = toggleCine;
-document.getElementById('btnCharts').onclick = () => {
-  const p = document.getElementById('chartsPanel');
-  p.style.display = p.style.display === 'none' ? 'flex' : 'none';
+document.getElementById('massSlider').oninput = e => {
+  boxMass = Number(e.target.value);
+  document.getElementById('tMass').textContent = boxMass + ' kg';
+  document.getElementById('tBuoy').textContent = boxMass < 2600 ? 'Unosi się (ρ < 2600)' : 'TONIE w magmie (ρ ≥ 2600)';
 };
-document.getElementById('btnTour').onclick = e => {
-  tour = !tour; tourT = 0; altM = 0.5; velMS = 0;
-  e.target.textContent = tour ? '⏸ Stop Wycieczka' : '▶ Wycieczka';
-  if (tour) setPowerStep(1);
-};
+
+document.getElementById('btnVectors').onclick = e => { vecGroup.visible = !vecGroup.visible; e.target.classList.toggle('active', vecGroup.visible); };
+document.getElementById('btnProbe').onclick = e => { probeOn = !probeOn; e.target.textContent = probeOn ? '🔬 Sonda: ON' : '🔬 Sonda: OFF'; e.target.classList.toggle('active', probeOn); };
+document.getElementById('btnSprinkler').onclick = e => { sprinklerOn = !sprinklerOn; e.target.classList.toggle('active', sprinklerOn); if (sprinklerOn) audio.hiss(0.6, 3600, 0.2); };
+document.getElementById('btnRain').onclick = e => { rainOn = !rainOn; e.target.classList.toggle('active', rainOn); };
+document.getElementById('btnHydrant').onclick = e => { hydrantOn = !hydrantOn; e.target.classList.toggle('active', hydrantOn); if (hydrantOn) audio.hiss(0.8, 2200, 0.3); };
 document.getElementById('btnAudio').onclick = e => { const on = audio.toggle(); e.target.textContent = on ? '🔊 Audio' : '🔇 Audio'; e.target.classList.toggle('ok', on); };
-document.getElementById('volSlider').oninput = e => audio.setVolume(parseFloat(e.target.value));
-document.getElementById('qualSel').onchange = e => {
-  const q = e.target.value;
-  renderer.setPixelRatio(q === 'low' ? 1 : q === 'med' ? 1.3 : Math.min(devicePixelRatio, 2));
-};
-document.getElementById('btnHelp').onclick = () => document.getElementById('helpModal').classList.toggle('show');
-document.getElementById('closeHelp').onclick = () => document.getElementById('helpModal').classList.remove('show');
 
+function spawnItem(kind) {
+  if (kind === 'co2') {
+    // CO2 cools nearby grid tiles directly
+    audio.hiss(0.7, 4200, 0.3);
+    for (let i = 0; i < N * N; i++) gridT[i] = Math.max(T_AMB, gridT[i] - 420);
+    tempK = Math.max(T_AMB, tempK - 220);
+    return;
+  }
+  const colMap = { balloon: 0x38bdf8, ice: 0xbae6fd, lead: 0x64748b, steel: 0xcbd5e1, tungsten: 0x475569, crate: 0xb45309, bleve: 0xef4444 };
+  const mesh = new THREE.Mesh(
+    kind === 'balloon' ? new THREE.SphereGeometry(0.32, 14, 14) : new THREE.BoxGeometry(0.4, 0.4, 0.4),
+    new THREE.MeshStandardMaterial({ color: colMap[kind] || 0xaaaaaa, roughness: 0.4 })
+  );
+  mesh.position.copy(camera.position).lerp(boxMesh.position, 0.35);
+  const vel = boxMesh.position.clone().sub(mesh.position).normalize().multiplyScalar(9.5); vel.y += 3.2;
+  scene.add(mesh);
+  bodies.push({ kind, mesh, vel, temp: T_AMB });
+}
+document.querySelectorAll('[data-sp]').forEach(b => b.onclick = () => spawnItem(b.dataset.sp));
+
+document.getElementById('btnReset').onclick = () => {
+  gridT.fill(T_AMB); gridH.fill(0); gridWater.fill(0);
+  tempK = T_AMB; boxMesh.position.set(-1, 0.5, 0); boxVel.set(0,0,0);
+  roomP = 101.3; roomO2 = 20.9; winBroken = false; winPane.visible = true;
+  carTiresPop = false; carBleve = false; carTemp = T_AMB; car.position.set(9.5, 0, -1.5); car.rotation.set(0,0,0);
+  tires.forEach(t => t.visible = true); lampBend = 0; lampPivot.rotation.z = 0;
+  bodies.forEach(b => scene.remove(b.mesh)); bodies.length = 0;
+  setPowerStep(1);
+};
+
+// Raycasting Physics Probe
+const raycaster = new THREE.Raycaster(), mouse = new THREE.Vector2();
+window.addEventListener('pointermove', e => {
+  if (!probeOn) return;
+  mouse.x = (e.clientX / innerWidth) * 2 - 1; mouse.y = -(e.clientY / innerHeight) * 2 + 1;
+  raycaster.setFromCamera(mouse, camera);
+  const hits = raycaster.intersectObject(gridMesh);
+  if (hits.length) {
+    const pt = hits[0].point;
+    const idx = gridIdx(pt.x, pt.z);
+    if (idx >= 0) {
+      const T = gridT[idx];
+      const d = Math.max(0.5, pt.distanceTo(boxMesh.position));
+      const flux = POWER_STEPS[stepIdx].p / (4 * Math.PI * d * d);
+      const w = getWindAt(pt, POWER_STEPS[stepIdx].p);
+      const ph = T > 2800 ? "Plazma / Para skał" : T > 1400 ? "Ciekła magma" : T > 600 ? "Zwęglenie / Żar" : "Ciało stałe";
+      document.getElementById('pPos').textContent = `(${pt.x.toFixed(1)} m, ${pt.z.toFixed(1)} m)`;
+      document.getElementById('pTemp').textContent = fmtTemp(T);
+      document.getElementById('pPhase').textContent = ph;
+      document.getElementById('pFlux').textContent = fmtPower(flux) + "/m²";
+      document.getElementById('pWind').textContent = w.length().toFixed(1) + " m/s";
+    }
+  }
+});
 window.addEventListener('keydown', e => {
   if (e.key === 'ArrowRight') setPowerStep(stepIdx + 1);
   if (e.key === 'ArrowLeft') setPowerStep(stepIdx - 1);
-  if (e.key.toLowerCase() === 't') toggleFlir();
-  if (e.key.toLowerCase() === 'h') toggleCine();
-  if (e.key === '?') document.getElementById('helpModal').classList.toggle('show');
+  if (e.key.toLowerCase() === 'v') document.getElementById('btnVectors').click();
+  if (e.key.toLowerCase() === 'b') spawnItem('balloon');
 });
 window.addEventListener('resize', () => { camera.aspect = innerWidth/innerHeight; camera.updateProjectionMatrix(); renderer.setSize(innerWidth, innerHeight); });
 
-const cTemp = document.getElementById('chartTemp').getContext('2d');
-const cAlt = document.getElementById('chartAlt').getContext('2d');
-const cViz = document.getElementById('audioViz').getContext('2d');
-
-function drawCharts() {
-  // Temperature log chart
-  cTemp.clearRect(0, 0, 280, 92);
-  cTemp.strokeStyle = '#ff6b2b'; cTemp.lineWidth = 2; cTemp.beginPath();
-  histTemp.forEach((v, i) => {
-    const x = (i / Math.max(1, histTemp.length - 1)) * 280;
-    const norm = Math.min(1, Math.max(0, (Math.log10(Math.max(293, v)) - 2.45) / 3.2));
-    const y = 86 - norm * 78;
-    if (i === 0) cTemp.moveTo(x, y); else cTemp.lineTo(x, y);
-  });
-  cTemp.stroke();
-
-  // Altitude chart + Karman line (100 km)
-  cAlt.clearRect(0, 0, 280, 92);
-  const karmanY = 86 - (100 / 220) * 78;
-  cAlt.strokeStyle = 'rgba(110,231,255,0.45)'; cAlt.setLineDash([4,4]);
-  cAlt.beginPath(); cAlt.moveTo(0, karmanY); cAlt.lineTo(280, karmanY); cAlt.stroke();
-  cAlt.setLineDash([]);
-  cAlt.fillStyle = '#6ee7ff'; cAlt.font = '10px monospace'; cAlt.fillText('Linia Kármána 100 km', 6, karmanY - 4);
-  cAlt.strokeStyle = '#34d399'; cAlt.lineWidth = 2; cAlt.beginPath();
-  histAlt.forEach((km, i) => {
-    const x = (i / Math.max(1, histAlt.length - 1)) * 280;
-    const y = 86 - Math.min(1, km / 220) * 78;
-    if (i === 0) cAlt.moveTo(x, y); else cAlt.lineTo(x, y);
-  });
-  cAlt.stroke();
-
-  // Audio visualizer
-  cViz.clearRect(0, 0, 76, 22);
-  if (audio.analyser && audio.enabled) {
-    const bins = new Uint8Array(audio.analyser.frequencyBinCount);
-    audio.analyser.getByteFrequencyData(bins);
-    for (let i = 0; i < 12; i++) {
-      const h = (bins[i] / 255) * 20;
-      cViz.fillStyle = '#6ee7ff';
-      cViz.fillRect(2 + i * 6, 21 - h, 4, h);
-    }
-  }
-}
-
-let frames = 0, fpsTimer = 0;
 const clock = new THREE.Clock();
 function animate() {
   requestAnimationFrame(animate);
   const dt = Math.min(clock.getDelta(), 0.05);
-  frames++; fpsTimer += dt;
-  if (fpsTimer >= 0.5) {
-    const fps = Math.round(frames / fpsTimer);
-    document.getElementById('fpsBadge').textContent = fps + ' FPS';
-    if (document.getElementById('qualSel').value === 'auto' && fps < 35) renderer.setPixelRatio(1);
-    frames = 0; fpsTimer = 0;
-  }
-
-  if (tour) {
-    tourT += dt;
-    const script = [[0,1],[3,3],[6,5],[9,6],[12,8],[15,11],[18,0],[21,13]];
-    for (const [sec, st] of script) {
-      if (tourT >= sec && tourT - dt < sec) setPowerStep(st);
-    }
-    if (tourT > 30) { tour = false; document.getElementById('btnTour').textContent = '▶ Wycieczka'; }
-  }
-
   const P = POWER_STEPS[stepIdx].p;
-  tempK = stepThermodynamics(tempK, P, dt);
+  tempK = stepThermodynamics(tempK, P, dt, 65000 * (boxMass / 1200));
 
-  if (stepIdx === 13) {
-    altM += velMS * dt * 0.45;
-    velMS = Math.max(11300, velMS - 110 * dt);
-  } else if (stepIdx >= 10) {
-    altM = 1200 + Math.abs(Math.sin(clock.elapsedTime * 2.2)) * (stepIdx - 8) * 1800;
-    velMS = 900 + (stepIdx - 9) * 650;
+  // 1. Update 32x32 thermal & crater grid (2D diffusion + radiation + latent heat)
+  const posAttr = gGeo.attributes.position;
+  const colAttr = gGeo.attributes.color;
+  let maxCrater = 0;
+  for (let gz = 0; gz < N; gz++) {
+    for (let gx = 0; gx < N; gx++) {
+      const idx = gz * N + gx;
+      const wx = CX - SIZE/2 + (gx / (N - 1)) * SIZE;
+      const wz = -SIZE/2 + (gz / (N - 1)) * SIZE;
+      const d2 = (wx - boxMesh.position.x)**2 + (wz - boxMesh.position.z)**2 + Math.max(0.35, boxMesh.position.y)**2;
+      // Wall occlusion check (wall at x = -4)
+      const occluded = (boxMesh.position.x > -4 && wx < -4) ? 0.15 : 1.0;
+      const qIn = occluded * Math.min(5e6, P / (4 * Math.PI * d2));
+      const lap = (
+        gridT[gz*N + Math.max(0, gx-1)] + gridT[gz*N + Math.min(N-1, gx+1)] +
+        gridT[Math.max(0, gz-1)*N + gx] + gridT[Math.min(N-1, gz+1)*N + gx] - 4 * gridT[idx]
+      );
+      let cooling = (gridT[idx] - T_AMB) * 0.25 + (sprinklerOn && wx < 2 ? 220 : 0) + (rainOn ? 110 : 0) + (hydrantOn && Math.hypot(wx-5.5, wz+3.6) < 4.5 ? 360 : 0);
+      // Exothermic wood burning between 580K and 950K
+      const exo = (gridT[idx] > 580 && gridT[idx] < 950 && roomO2 > 10) ? 140 : 0;
+      // Endothermic latent heat plateau near 1450K
+      const latentDiv = (gridT[idx] > 1400 && gridT[idx] < 1550) ? 4.5 : 1.0;
+      let nextT = gridT[idx] + dt * ((qIn * 0.0045 + lap * 1.4 + exo - cooling) / latentDiv);
+      gridT2[idx] = Math.max(T_AMB, Math.min(9000, nextT));
+      if (gridT2[idx] > 1450) {
+        gridH[idx] = Math.min(2.6, gridH[idx] + dt * 0.18 * Math.min(3, (gridT2[idx] - 1450) / 1000));
+      }
+      if (gridH[idx] > maxCrater) maxCrater = gridH[idx];
+      posAttr.setY(idx, -gridH[idx]);
+      // Color tile by temperature/phase
+      const T = gridT2[idx];
+      let r = 0.22, g = 0.28, b = 0.22;
+      if (wx > -4 && wx < 2 && wz > -3 && wz < 3) { r = 0.42; g = 0.28; b = 0.17; }
+      else if (wx > 6 && wx < 13) { r = 0.16; g = 0.18; b = 0.22; }
+      if (T > 500) { const c = Math.min(1, (T - 500) / 350); r *= (1-c*0.8); g *= (1-c*0.85); b *= (1-c*0.85); }
+      if (T > 1100) {
+        const bb = kelvinToRGB(T);
+        const f = Math.min(1, (T - 1100) / 600);
+        r = r*(1-f) + bb.r*f; g = g*(1-f) + bb.g*f; b = b*(1-f) + bb.b*f;
+      }
+      colAttr.setXYZ(idx, r, g, b);
+    }
+  }
+  gridT.set(gridT2);
+  posAttr.needsUpdate = true; colAttr.needsUpdate = true; gGeo.computeVertexNormals();
+
+  // 2. Archimedes buoyancy in magma crater + gravity
+  const bIdx = gridIdx(boxMesh.position.x, boxMesh.position.z);
+  const localDepth = bIdx >= 0 ? gridH[bIdx] : 0;
+  const localT = bIdx >= 0 ? gridT[bIdx] : T_AMB;
+  const isMagma = localT > 1450 && localDepth > 0.15;
+  const surfaceY = -localDepth + 0.5;
+  boxVel.y -= 9.81 * dt;
+  if (isMagma && boxMesh.position.y < 0.4) {
+    // Magma density 2600 kg/m³ vs boxMass (1 m³)
+    const subFrac = Math.min(1, Math.max(0, (0.5 - boxMesh.position.y) / 1.0));
+    const buoyAcc = (2600 / boxMass) * 9.81 * subFrac;
+    boxVel.y += buoyAcc * dt;
+    boxVel.multiplyScalar(1 - 2.4 * dt); // viscous magma drag
+  }
+  // Hydrant steam thrust if box is near hydrant
+  if (hydrantOn && boxMesh.position.distanceTo(hydrant.position) < 4.5 && tempK > 900) {
+    boxVel.y += 14 * dt; boxVel.x += 4 * dt;
+  }
+  boxMesh.position.addScaledVector(boxVel, dt);
+  if (boxMesh.position.y < surfaceY) {
+    boxMesh.position.y = surfaceY;
+    if (P >= 1.875e11) { boxVel.y = (1200 / boxMass) * (8 + (stepIdx - 9) * 3.5); audio.boom(1.1, 55, 0.7); }
+    else boxVel.y = Math.max(0, -boxVel.y * 0.25);
+  }
+  boxVel.x *= (1 - 0.8 * dt); boxVel.z *= (1 - 0.8 * dt);
+
+  // 3. Room pressure (ideal gas) & O2 & window shatter
+  if (!winBroken && boxMesh.position.x < 2) {
+    roomP = 101.3 * (1 + Math.max(0, (tempK - T_AMB) / 1800));
+    if (tempK > 600) roomO2 = Math.max(4, roomO2 - dt * 1.4);
+    if (roomP > 138 || tempK > 980) { winBroken = true; winPane.visible = false; audio.boom(0.8, 180, 0.35); }
   } else {
-    altM = Math.max(0.5, altM - 80 * dt); velMS = 0;
+    roomP += (101.3 - roomP) * dt * 2;
+    roomO2 += (20.9 - roomO2) * dt * 0.8;
   }
 
-  const inOrbit = altM > 15000;
-  planet.visible = inOrbit; ground.visible = !inOrbit; roomOutline.visible = altM < 50;
-  boxMesh.position.y = inOrbit ? Math.min(80, altM / 3000) : Math.min(25, 0.55 + altM * 0.008);
-  lava.material.opacity = tempK > 1200 && !inOrbit ? Math.min(0.9, (tempK - 1200) / 3000) : 0;
-  lava.scale.setScalar(0.3 + lava.material.opacity * 1.1);
+  // 4. Car (tires @185°C, BLEVE @320°C) & bending street lamp (>650°C)
+  const dCar = car.position.distanceTo(boxMesh.position);
+  carTemp += (Math.min(tempK, T_AMB + P / (4 * Math.PI * Math.max(2, dCar * dCar) * 140)) - carTemp) * dt * 0.8;
+  if (!carTiresPop && carTemp > 458) {
+    carTiresPop = true; tires.forEach(t => t.visible = false); car.position.y = -0.18; audio.boom(0.7, 140, 0.25);
+  }
+  if (!carBleve && carTemp > 593) {
+    carBleve = true; carBody.material.color.setHex(0x1f2937); car.rotation.z = 0.55; car.position.y = 0.35;
+    audio.boom(1.6, 48, 1.1);
+  }
+  const dLamp = lampPivot.position.distanceTo(boxMesh.position);
+  const lampT = T_AMB + P / (4 * Math.PI * Math.max(1.5, dLamp * dLamp) * 110);
+  if (lampT > 923) { lampBend = Math.min(1.15, lampBend + dt * 0.28); lampPivot.rotation.z = -lampBend; }
+
+  // 5. Sandbox bodies + coupled aerodynamic drag
+  for (let i = bodies.length - 1; i >= 0; i--) {
+    const b = bodies[i];
+    const wind = getWindAt(b.mesh.position, P);
+    b.vel.addScaledVector(wind, dt * 0.45);
+    b.vel.y -= 9.81 * dt;
+    b.mesh.position.addScaledVector(b.vel, dt);
+    const bi = gridIdx(b.mesh.position.x, b.mesh.position.z);
+    const gy = (bi >= 0 ? -gridH[bi] : 0) + 0.22;
+    if (b.mesh.position.y < gy) { b.mesh.position.y = gy; b.vel.y *= -0.3; b.vel.x *= 0.82; b.vel.z *= 0.82; }
+    if (b.mesh.position.distanceTo(boxMesh.position) < 0.9) {
+      if (b.kind === 'balloon' || b.kind === 'ice') {
+        const imp = (P >= 1.875e8 ? 14 : 3) * (1200 / boxMass);
+        boxVel.x += imp; boxVel.y += imp * 0.5;
+        audio.boom(1.1, 75, 0.6); audio.hiss(0.7, 2900, 0.3);
+        scene.remove(b.mesh); bodies.splice(i, 1); continue;
+      }
+      if (b.kind === 'bleve' && tempK > 600) {
+        boxVel.y += 12 * (1200 / boxMass); boxVel.x += (Math.random()-0.5)*10;
+        audio.boom(1.8, 42, 1.2); scene.remove(b.mesh); bodies.splice(i, 1); continue;
+      }
+    }
+  }
+
+  // 6. Update 3D wind vectors
+  if (vecGroup.visible) {
+    arrows.forEach(a => {
+      const w = getWindAt(a.position, P);
+      const mag = w.length();
+      if (mag > 0.1) { a.setDirection(w.clone().normalize()); a.setLength(Math.min(2.6, 0.35 + mag * 0.14)); }
+    });
+  }
 
   const bb = kelvinToRGB(tempK);
-  boxMat.color.setRGB(bb.r, bb.g, bb.b);
-  boxMat.emissive.setRGB(bb.r, bb.g, bb.b);
-  boxMat.emissiveIntensity = bb.glow;
-  boxLight.color.setRGB(bb.r, bb.g, bb.b);
-  boxLight.intensity = Math.min(180, bb.glow * 16);
+  boxMat.color.setRGB(bb.r, bb.g, bb.b); boxMat.emissive.setRGB(bb.r, bb.g, bb.b); boxMat.emissiveIntensity = bb.glow;
+  boxLight.color.setRGB(bb.r, bb.g, bb.b); boxLight.intensity = Math.min(180, bb.glow * 16);
+  audio.update(P, 1.0);
 
-  const pos = pGeo.attributes.position;
-  for (let i=0;i<pCount;i++){
-    pArr[i*3+1] += dt * (1.8 + stepIdx * 0.5);
-    if (pArr[i*3+1] > boxMesh.position.y + 8) {
-      pArr[i*3] = (Math.random()-0.5)*2; pArr[i*3+1] = boxMesh.position.y - 0.3; pArr[i*3+2] = (Math.random()-0.5)*2;
-    }
-  }
-  pos.needsUpdate = true; pMat.color.setRGB(bb.r, bb.g, bb.b);
+  document.getElementById('tPowT').textContent = `${fmtPower(P)} / ${fmtTemp(tempK)}`;
+  document.getElementById('tPress').textContent = roomP.toFixed(1) + ' kPa';
+  document.getElementById('tO2').textContent = roomO2.toFixed(1) + '%';
+  document.getElementById('tEnv').textContent = `${winBroken?'Pęknięte':'Całe'} / ${carBleve?'BLEVE💥':carTiresPop?'Opony!':'OK'} / ${lampBend>0.2?'Zgięta':'Prosta'}`;
+  document.getElementById('tCrater').textContent = maxCrater.toFixed(2) + ' m';
 
-  const vac = Math.max(0, 1 - altM / 100000);
-  audio.update(P, tempK, vac);
-
-  histTemp.push(tempK); if (histTemp.length > 140) histTemp.shift();
-  histAlt.push(altM / 1000); if (histAlt.length > 140) histAlt.shift();
-  drawCharts();
-
-  document.getElementById('tAct').textContent = altM > 100000 ? 'Kosmos (>100 km)' : altM > 1000 ? 'Akt III: Atmosfera' : stepIdx >= 7 ? 'Akt II: Ulica' : 'Akt I: Pokój';
-  document.getElementById('tPower').textContent = fmtPower(P);
-  document.getElementById('tTemp').textContent = fmtTemp(tempK);
-  document.getElementById('tAlt').textContent = altM >= 1000 ? (altM/1000).toFixed(1) + ' km' : altM.toFixed(1) + ' m';
-  document.getElementById('tVel').textContent = velMS >= 1000 ? (velMS/1000).toFixed(2) + ' km/s' : velMS.toFixed(0) + ' m/s';
-  document.getElementById('tVac').textContent = vac <= 0.01 ? '0% (CISZA)' : Math.round(vac*100) + '% dźwięku';
-
-  controls.target.lerp(new THREE.Vector3(0, boxMesh.position.y, 0), 0.06);
   controls.update();
   renderer.render(scene, camera);
 }
