@@ -1,8 +1,10 @@
+import { Sample } from '../thermodynamics/sample'
+import { materials } from '../thermodynamics/materials'
 import { ThermalSystem } from '../core/thermalSystem'
 import { SimulationClock } from '../core/simulationClock'
 import R from '@dimforge/rapier3d-compat'
 import { initial, items, steps, center, samples, span, type Settings } from '../core/state'
-import { ambient, boilingFlux, flux, wind } from '../core/thermodynamics'
+import { ambient, boilingFlux, flux, wind, saturation } from '../core/thermodynamics'
 import { actOf } from '../core/scaleDirector'
 import { Structure } from './breakableStructures'
 import { Flight, ContinentalFlight, energy, muzzle } from './rk4Ballistics'
@@ -15,6 +17,8 @@ import {
   strength,
   kinds,
   deposits,
+  temperatures,
+  fractions,
 } from './protocol'
 
 function write(out: Float32Array, slot: number, b: R.RigidBody) {
@@ -29,7 +33,7 @@ function write(out: Float32Array, slot: number, b: R.RigidBody) {
   out[i + 5] = r.z
   out[i + 6] = r.w
 }
-type Item = { body: R.RigidBody; kind: number; k: number }
+type Item = { body: R.RigidBody; kind: number; sample: Sample; furnace: boolean }
 
 export class Simulation {
   world = new R.World({ x: 0, y: -9.81, z: 0 })
@@ -120,8 +124,7 @@ export class Simulation {
   }
   spawn(kind: number, display = false) {
     if (kind < 0) {
-      this.thermal.cool(220 * 52000)
-      this.events |= E.Steam
+      this.thermal.cool(220 * 52000, false)
       return
     }
     const i = this.objects.findIndex((o) => !o)
@@ -139,7 +142,12 @@ export class Simulation {
     const shape = kind === 0 ? R.ColliderDesc.ball(0.26) : R.ColliderDesc.cuboid(0.2, 0.2, 0.2)
     this.world.createCollider(shape.setMass(items[kind].kg).setRestitution(0.22), body)
     if (!display) body.setLinvel({ x: -6, y: -1, z: -5.25 }, true)
-    this.objects[i] = { body, kind, k: ambient }
+    this.objects[i] = {
+      body,
+      kind,
+      furnace: display,
+      sample: new Sample(items[kind].material, items[kind].kg),
+    }
   }
   blast(event: number, speed: number) {
     this.events |= event
@@ -208,6 +216,7 @@ export class Simulation {
     if (s.hydrant && this.k > 900 && pos.y < 4)
       this.box.applyImpulse({ x: 1200 * dt, y: boilingFlux(this.k) * 0.011 * dt, z: 0 }, true)
     if (s.step === 9 && pos.y < 0.55 && Math.abs(v.y) < 0.2) this.blast(E.Shock, 8)
+    let remaining = this.thermal.emitted
     for (let i = 0; i < capacity; i++) {
       const o = this.objects[i]
       if (!o) continue
@@ -218,17 +227,69 @@ export class Simulation {
         d = Math.hypot(dx, q.y - pos.y, dz)
       const force = wind(p, r) * dt * 2
       o.body.applyImpulse({ x: (-dx / r) * force, y: force * 1.6, z: (-dz / r) * force }, true)
-      o.k += (Math.min(this.k, ambient + flux(p, d * d) / 42) - o.k) * dt * 0.85
+      const sample = o.sample
+      sample.pressure = this.pressure
+      const contact = !!this.shell.contactCollider(o.body.collider(0), 0.002)
+      sample.exchange(dt, wind(p, r))
+      // Only a fraction of this step's outgoing radiation reaches each sample.
+      // Four equal ports in the demonstration furnace, no redistribution
+      // when a port empties. Sandbox objects see a point source.
+      const incident = o.furnace
+        ? 0.25 * this.thermal.emitted * Math.max(0, 1 - (sample.k / this.k) ** 4)
+        : flux(this.thermal.emitted, d * d) * sample.area * 0.25 * sample.material.emissivity
+      const absorbed = Math.min(Math.max(0, remaining), incident, sample.maxHeat(this.pressure))
+      remaining -= absorbed
+      this.thermal.intercepted += absorbed
+      sample.add(absorbed)
       const info = items[o.kind]
-      if (o.kind < 2 && this.shell.contactCollider(o.body.collider(0), 0.002)) {
-        const heatTransfer = boilingFlux(this.k)
-        this.thermal.cool(heatTransfer * info.kg * 0.8)
-        this.blast(E.Steam, Math.min(16, heatTransfer / 150000))
-      } else if (o.kind === 7 && o.k > 593) this.blast(E.Bleve, 12)
-      else if (info.melt && o.k > info.melt) {
-        write(out, firstItem + i, o.body)
-        out[deposits + i] = info.kg
-      } else if (q.y > -12 && !(o.kind === 6 && o.k > 700)) continue
+      if (sample.water) {
+        const latent = info.kg * materials.water.vaporization
+        const sensible = (sample.liquidAt(saturation(this.pressure)) - sample.h) * info.kg
+        if (contact && o.kind === 1 && sample.fraction < 1) {
+          const j = this.thermal.cool(
+            Math.min(sample.contact(this.k, dt), sample.maxHeat(this.pressure)),
+          )
+          sample.add(j)
+          continue
+        }
+        if (contact || sensible <= -latent + 1e-6) {
+          // A ruptured balloon wets a small patch for a single splash.
+          // Only the film heats up; bypass water drains at its inlet enthalpy.
+          const splashSeconds = 1
+          const film = sensible < 0 ? 1 : 0.05
+          const j = contact
+            ? this.thermal.cool(
+                Math.max(
+                  0,
+                  Math.min(
+                    film * (sensible + latent),
+                    boilingFlux(this.k, this.pressure) * sample.area * 0.25 * splashSeconds,
+                  ),
+                ),
+              )
+            : 0
+          const vapor = this.thermal.coolant.pass(
+            info.kg * film,
+            j,
+            Math.max(-latent, sensible) * film,
+          )
+          if (film < 1) this.thermal.coolant.pass(info.kg * (1 - film), 0, 0)
+          if (vapor > 0) this.blast(E.Steam, Math.min(16, vapor * 6))
+        } else if (q.y > -12) continue
+      } else {
+        if (contact)
+          sample.add(
+            this.thermal.cool(
+              Math.min(sample.maxHeat(this.pressure), sample.contact(this.k, dt)),
+              false,
+            ),
+          )
+        if (o.kind === 7 && sample.k > 593) this.blast(E.Bleve, 12)
+        else if (o.kind >= 2 && o.kind <= 5 && sample.fraction >= 1) {
+          write(out, firstItem + i, o.body)
+          out[deposits + i] = info.kg
+        } else if (q.y > -12 && !(o.kind === 6 && sample.k > 700)) continue
+      }
       this.world.removeRigidBody(o.body)
       this.objects[i] = undefined
     }
@@ -247,7 +308,7 @@ export class Simulation {
       () => act <= 2 && this.fine > 0,
       (h) => {
         const vent = act > 1 || this.window || s.door || !!(this.structure.mask & 127)
-        this.thermal.advance(h, p, wetArea, vent)
+        this.thermal.advance(h, p, wetArea, vent, this.pressure, wind(p, 0))
         this.time += h
         if (act <= 2) {
           this.fine = Math.max(0, this.fine - h)
@@ -273,6 +334,8 @@ export class Simulation {
         if (o) {
           write(out, firstItem + i, o.body)
           out[kinds + i] = o.kind + 1
+          out[temperatures + i] = o.sample.k
+          out[fractions + i] = o.sample.fraction
         }
       }
     } else if (act === 3) {
@@ -307,6 +370,11 @@ export class Simulation {
     out[T.RadiatedJ] = this.thermal.radiated
     out[T.VentilatedJ] = this.thermal.ventilated
     out[T.WaterJ] = this.thermal.water
+    out[T.ContactJ] = this.thermal.contactJ
+    out[T.InterceptedJ] = this.thermal.intercepted
+    out[T.WaterIn] = this.thermal.coolant.supplied
+    out[T.Vapor] = this.thermal.coolant.vapor
+    out[T.Drain] = this.thermal.coolant.drain
     out[T.ResidualJ] = this.thermal.residual
     out[T.Time] = this.time
     out[T.Crater] = this.deep

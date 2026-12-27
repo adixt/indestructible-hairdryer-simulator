@@ -8,6 +8,8 @@ export const stride = 7,
 export const strength = (firstItem + capacity) * stride
 export const kinds = strength + parts.length
 export const deposits = kinds + capacity
+export const temperatures = deposits + capacity,
+  fractions = temperatures + capacity
 export enum T {
   Temp = 512,
   Ceiling,
@@ -36,9 +38,14 @@ export enum T {
   VentilatedJ,
   WaterJ,
   ResidualJ,
+  ContactJ,
+  InterceptedJ,
+  WaterIn,
+  Vapor,
+  Drain,
   Count,
 }
-if (deposits + capacity > T.Temp) throw Error('Przepełnienie bufora fizyki')
+if (fractions + capacity > T.Temp) throw Error('Przepełnienie bufora fizyki')
 export enum EventBit {
   Shock = 1,
   Glass = 2,

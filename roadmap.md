@@ -76,6 +76,11 @@ porównać render z orientacyjnymi barwami ciała doskonale czarnego.
 
 ## 10. Termodynamika materiałów
 
+**Wdrożenie** obejmuje bibliotekę 13 materiałów, entalpię próbek i urządzenia,
+bilans przepływu wody oraz zależność wrzenia od ciśnienia. Zobacz
+[założenia, dane i testy](docs/materials.md). Przestrzenny transport i kondensacja
+pozostają w etapach 11–12.
+
 Zastąpić efektywne pojemności cieplne parametrami materiałów. Baza obejmie wodę,
 lód, powietrze, drewno, beton, szkło, stal, aluminium, miedź, wolfram, tworzywa
 i skały. Zapisać gęstość, ciepło właściwe w funkcji temperatury, przewodność,

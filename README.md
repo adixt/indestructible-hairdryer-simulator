@@ -2,6 +2,18 @@
 
 Interaktywny eksperyment inspirowany rozdziałem 35 książki *What If?* Randalla Munroe. Etap 7 łączy piaskownicę wersji 5, scenariusze 6A–6C i narzędzia Gold Edition w jednej aplikacji Vite + TypeScript. Interfejs jest po polsku.
 
+## Etap 10 — termodynamika materiałów
+
+Wybierz **Scenariusze → Topnienie metali**. Telemetria pokazuje temperaturę
+oraz udział stopionej masy. Podczas topnienia temperatura pozostaje stała,
+a udział cieczy rośnie. Po zakończeniu przemiany próbka przekazuje masę do
+terenu. W piaskownicy zmień odległość od suszarki, by porównać nagrzewanie.
+Włącz **Zraszacz** lub rzuć balon klawiszem **B** i porównaj masę pary oraz odpływ.
+
+Scenariusz metali zakłada piec z czterema torami promieniowania. W piaskownicy
+strumień zależy od odległości, powierzchni i emisyjności. Czasy w obu trybach
+będą różne. [Model, źródła, ograniczenia i wyniki kontrolne](docs/materials.md).
+
 ## Etap 9 — grafika i oświetlenie
 
 ![Suszarka w trybie kinowym podczas eksperymentu Leidenfrosta](docs/stage-9.jpg)
@@ -40,15 +52,13 @@ Zmiana masy, reset lub wymuszenie temperatury początkowej przy starcie rozpoczy
 nowy pomiar. Sama zmiana mocy zachowuje liczniki.
 
 Błąd [J] = dostarczona energia − zmiana energii rdzenia, obudowy i warstwy powietrza
-− promieniowanie na zewnątrz − wymiana powietrza − chłodzenie wodą. Liczymy go
+− promieniowanie na zewnątrz − wymiana powietrza − chłodzenie wodą − kontakt i gaśnica. Liczymy go
 przed zaokrągleniem do bufora telemetrii. Energię mierzymy względem 293,15 K.
 Bilans nie obejmuje dynamiki Rapiera, gruntu GPU, przedmiotów ani energii lotu.
 
-Model skupiony używa niejawnego Eulera i bisekcji. Efektywna pojemność urządzenia
-to 65 kJ/K przy 1200 kg, skalowana liniowo z masą, w proporcji 20/80 między
-rdzeń i obudowę. Warstwa powietrza ma 1,2 kJ/K. Nadmuch odbiera bezpośrednio
-32% mocy do 900 kW. Te współczynniki, przewodność między węzłami i chłodzenie
-kontaktowe są przybliżeniami scenariuszy. Woda nie ma jeszcze własnego bilansu masy.
+Od etapu 10 energia wynika z całki ciepła właściwego. Promieniowanie
+przechwycone przez próbki jest częścią promieniowania wychodzącego. Nie należy
+odejmować go drugi raz. Woda ma osobny bilans przepływowy.
 Zegar workera zachowuje ułamki kroku. Po przerwie renderowania aplikacja przyjmuje
 maksymalnie 100 ms na klatkę. Przyspieszenie lotu zmienia wyłącznie czas balistyki.
 Testy powtarzalności dotyczą identycznego wejścia workera, bez asynchronicznych
