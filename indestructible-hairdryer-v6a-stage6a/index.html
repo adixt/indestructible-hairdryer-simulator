@@ -1,0 +1,550 @@
+<!DOCTYPE html>
+<html lang="pl">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Etap 6A (Kula Plazmy, GPGPU 128×128 & Schlieren) — Niezniszczalna Suszarka 3D</title>
+<script type="importmap">
+{
+  "imports": {
+    "three": "https://unpkg.com/three@0.160.0/build/three.module.js",
+    "three/addons/": "https://unpkg.com/three@0.160.0/examples/jsm/"
+  }
+}
+</script>
+<style>
+  :root {
+    --bg: #070a11; --panel: rgba(12, 17, 29, 0.86); --border: rgba(110, 145, 210, 0.28);
+    --text: #e9f0ff; --muted: #93a6cc; --accent: #ff6b2b; --cyan: #6ee7ff; --ok: #34d399; --warn: #fbbf24; --danger: #f43f5e;
+    --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    --sans: system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+  }
+  * { box-sizing: border-box; user-select: none; }
+  html, body { margin: 0; padding: 0; width: 100%; height: 100%; overflow: hidden; background: var(--bg); color: var(--text); font-family: var(--sans); }
+  canvas { display: block; }
+  .hud { position: fixed; inset: 0; pointer-events: none; z-index: 10; }
+  .panel { pointer-events: auto; background: var(--panel); backdrop-filter: blur(10px); border: 1px solid var(--border); border-radius: 12px; padding: 11px 13px; box-shadow: 0 8px 30px rgba(0,0,0,0.45); }
+  .topbar { position: absolute; top: 10px; left: 10px; right: 10px; display: flex; justify-content: space-between; align-items: flex-start; gap: 8px; flex-wrap: wrap; }
+  .row { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+  .badge { font-family: var(--mono); font-size: 11px; padding: 3px 8px; border-radius: 999px; background: rgba(255,107,43,0.16); border: 1px solid rgba(255,107,43,0.45); color: #ffb37a; }
+  .btn { pointer-events: auto; font-family: var(--sans); font-size: 11.5px; font-weight: 600; padding: 6px 10px; border-radius: 8px; border: 1px solid var(--border); background: rgba(22, 31, 52, 0.92); color: var(--text); cursor: pointer; transition: 0.15s; text-decoration: none; display: inline-flex; align-items: center; gap: 4px; }
+  .btn:hover { border-color: var(--cyan); background: rgba(32, 46, 77, 0.96); }
+  .btn.active { border-color: var(--accent); background: rgba(255, 107, 43, 0.28); color: #fff; }
+  .btn.danger { border-color: var(--danger); background: rgba(244, 63, 94, 0.25); color: #ffd5dd; }
+  .btn.warn { border-color: var(--warn); background: rgba(251, 191, 36, 0.18); color: #fde68a; }
+  .btn.ok { border-color: var(--ok); background: rgba(52, 211, 153, 0.2); color: #a7f3d0; }
+  .telemetry { position: absolute; top: 68px; left: 10px; width: 285px; font-size: 11.5px; }
+  .kv { display: flex; justify-content: space-between; margin: 3px 0; gap: 8px; }
+  .kv span:first-child { color: var(--muted); }
+  .kv strong { font-family: var(--mono); font-size: 11.5px; color: var(--text); text-align: right; }
+  .right-col { position: absolute; top: 68px; right: 10px; width: 315px; display: flex; flex-direction: column; gap: 8px; font-size: 12px; }
+  .right-col h4 { margin: 0 0 5px; font-size: 13px; color: var(--cyan); }
+  .dial-bar { position: absolute; bottom: 10px; left: 10px; right: 10px; display: flex; flex-direction: column; gap: 7px; }
+  .power-steps { display: grid; grid-template-columns: repeat(14, minmax(46px, 1fr)); gap: 4px; overflow-x: auto; }
+  .pstep { font-family: var(--mono); font-size: 10px; padding: 5px 3px; text-align: center; border-radius: 6px; border: 1px solid var(--border); background: rgba(15, 22, 38, 0.92); color: var(--muted); cursor: pointer; }
+  .pstep:hover { color: #fff; border-color: var(--cyan); }
+  .pstep.active { background: linear-gradient(135deg, #ff6b2b, #e85d04); color: #fff; border-color: #ff9f68; font-weight: 700; }
+  .pstep.pw { border-color: rgba(244,63,94,0.65); color: #fda4af; }
+  .slider { width: 100%; accent-color: var(--accent); cursor: pointer; }
+  .small { font-size: 11px; color: var(--muted); }
+  .chart-canvas { width: 100%; height: 105px; background: #050811; border: 1px solid var(--border); border-radius: 8px; display: block; }
+  
+</style>
+</head>
+<body>
+
+<div class="hud">
+  <div class="topbar">
+    <div class="panel row">
+      <span class="badge">v6A • ETAP 6A (PLAZMA UV/X-RAY + GPGPU 128×128)</span>
+      <button class="btn" id="scSchlieren">🌡️ 1.875 kW: Schlieren</button>
+      <button class="btn warn" id="scFlashover">🔥 Rozgorzenie (Flashover)</button>
+      <button class="btn danger" id="scPlasma">☀️ Kula Plazmy UV/X-Ray</button>
+      <button class="btn ok" id="scThunder">💥 Grom i Opóźnienie (2 km)</button>
+    </div>
+    <div class="panel row">
+      <button class="btn" id="btnSchlieren">👁️ Tryb Schlieren (S)</button>
+      <button class="btn" id="btnAudio">🔇 Audio</button>
+      <button class="btn" id="btnReset">↺ Reset</button>
+    </div>
+  </div>
+
+  <div class="panel telemetry">
+    <div class="kv"><span>Moc / T pudełka</span><strong id="tPT">1.875 kW / 65°C</strong></div>
+    <div class="kv"><span>Szczyt Wiena λ_max</span><strong id="tWien">8 580 nm (IR)</strong></div>
+    <div class="kv"><span>Promień fotosfery R_eff</span><strong id="tReff">0.50 m (brak plazmy)</strong></div>
+    <div class="kv"><span>Temp. sufitu (Radiosity)</span><strong id="tCeil">22 °C</strong></div>
+    <div class="kv"><span>Status Flashover</span><strong id="tFlash">Brak</strong></div>
+    <div class="kv"><span>Dystans kamery</span><strong id="tDist">6.0 m</strong></div>
+    <div class="kv"><span>Radar akustyczny (c=343 m/s)</span><strong id="tSonic">Brak fali</strong></div>
+  </div>
+
+  <div class="right-col">
+    <div class="panel">
+      <h4>📊 Widmo Plancka i Próg UV 185 nm</h4>
+      <canvas id="planckChart" class="chart-canvas" width="290" height="105"></canvas>
+      <div class="small" style="margin-top:4px;">Poniżej <code>185 nm</code> powietrze jonizuje się i tworzy nieprzezroczystą kulę plazmy.</div>
+    </div>
+    <div class="panel">
+      <h4>🌊 Solver GPGPU 128×128 (Ping-Pong FBO)</h4>
+      <div class="small" id="gpgpuNote">Aktywna tekstura 128×128 WebGL FBO liczy dyfuzję cieplną, konwekcję i maskę przeszkód pokoju bezpośrednio na GPU.</div>
+    </div>
+  </div>
+
+  <div class="panel dial-bar">
+    <input type="range" min="0" max="13" step="1" value="1" class="slider" id="powerSlider" />
+    <div class="power-steps" id="powerSteps"></div>
+  </div>
+</div>
+
+<script type="module">
+import * as THREE from 'three';
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+
+const POWER_STEPS = [
+  { p: 0,       label: "0 W",       tag: "Wyłączona" },
+  { p: 1.875e3, label: "1.875 kW",  tag: "Grzejnik" },
+  { p: 1.875e4, label: "18.75 kW",  tag: "Piec" },
+  { p: 1.875e5, label: "187.5 kW",  tag: "Żar" },
+  { p: 1.875e6, label: "1.875 MW",  tag: "Lawa" },
+  { p: 1.875e7, label: "18.75 MW",  tag: "Stal" },
+  { p: 1.875e8, label: "187.5 MW",  tag: "Biel" },
+  { p: 1.875e9, label: "1.875 GW",  tag: "Krater" },
+  { p: 1.875e10,label: "18.75 GW",  tag: "Start" },
+  { p: 1.875e11,label: "187.5 GW",  tag: "Skoki" },
+  { p: 1.875e12,label: "1.875 TW",  tag: "Fale" },
+  { p: 1.875e13,label: "18.75 TW",  tag: "Kontynent" },
+  { p: 1.875e14,label: "187.5 TW",  tag: "Plazma" },
+  { p: 1.1e16,  label: "11 PW",     tag: "Kosmos" }
+];
+const SIGMA = 5.670374419e-8, AREA_BOX = 6.0, T_AMB = 293.15;
+
+function stepThermodynamics(T, P, dt, cBox = 65000, hMult = 1.0) {
+  const sub = 6, hdt = Math.min(dt, 0.05) / sub;
+  let cur = T;
+  for (let i = 0; i < sub; i++) {
+    const dT = Math.max(0, cur - T_AMB);
+    const hConv = (8.5 + 1.8 * Math.pow(dT, 0.33)) * hMult;
+    const qRad = 0.92 * SIGMA * AREA_BOX * (Math.pow(cur, 4) - Math.pow(T_AMB, 4));
+    const qConv = hConv * AREA_BOX * (cur - T_AMB);
+    const effC = cBox * (1 + Math.pow(Math.max(0, P) / 1e7, 0.55));
+    cur = Math.max(T_AMB, cur + ((P - qRad - qConv) / effC) * hdt);
+    const tEq = Math.pow(Math.max(0, P) / (0.92 * SIGMA * AREA_BOX) + Math.pow(T_AMB, 4), 0.25);
+    if (P > 1e5 && cur > tEq * 1.05) cur = tEq;
+  }
+  return cur;
+}
+
+function kelvinToRGB(K) {
+  if (K < 700) return { r: 0.17, g: 0.20, b: 0.25, glow: 0 };
+  const t = Math.min(40000, K) / 100;
+  let r, g, b;
+  if (t <= 66) {
+    r = 255;
+    g = Math.max(0, Math.min(255, 99.4708 * Math.log(Math.max(1, t)) - 161.1196));
+    b = t <= 19 ? 0 : Math.max(0, Math.min(255, 138.5177 * Math.log(t - 10) - 305.0448));
+  } else {
+    r = Math.max(0, Math.min(255, 329.6987 * Math.pow(t - 60, -0.1332)));
+    g = Math.max(0, Math.min(255, 288.1221 * Math.pow(t - 60, -0.0755)));
+    b = 255;
+  }
+  const fade = Math.min(1, (K - 700) / 450);
+  const glow = Math.min(14, Math.pow(Math.max(0, (K - 700) / 900), 1.35));
+  return { r: 0.17*(1-fade)+(r/255)*fade, g: 0.2*(1-fade)+(g/255)*fade, b: 0.25*(1-fade)+(b/255)*fade, glow };
+}
+
+function fmtPower(p) {
+  if (p === 0) return "0 W";
+  const u = ["W","kW","MW","GW","TW","PW"]; let i = 0, v = p;
+  while (v >= 1000 && i < u.length - 1) { v /= 1000; i++; }
+  return (v >= 100 ? v.toFixed(1) : v >= 10 ? v.toFixed(2) : v.toFixed(3)) + " " + u[i];
+}
+function fmtTemp(K) {
+  const c = K - 273.15;
+  return c > 1e4 ? (c/1000).toFixed(1) + " tys. °C" : Math.round(c).toLocaleString("pl-PL") + " °C";
+}
+
+class ProceduralAudio {
+  constructor() { this.ctx = null; this.enabled = false; this.volume = 0.38; }
+  init() {
+    if (this.ctx) { if (this.ctx.state === "suspended") this.ctx.resume(); return; }
+    const AC = window.AudioContext || window.webkitAudioContext;
+    this.ctx = new AC(); this.master = this.ctx.createGain(); this.master.gain.value = this.volume;
+    this.master.connect(this.ctx.destination);
+    const buf = this.ctx.createBuffer(1, this.ctx.sampleRate * 2, this.ctx.sampleRate);
+    const d = buf.getChannelData(0); let l = 0;
+    for (let i=0;i<d.length;i++){ l=(l+0.04*(Math.random()*2-1))/1.04; d[i]=l*3; }
+    const n = this.ctx.createBufferSource(); n.buffer = buf; n.loop = true;
+    this.f = this.ctx.createBiquadFilter(); this.f.type="lowpass"; this.f.frequency.value=200;
+    this.g = this.ctx.createGain(); this.g.gain.value=0;
+    n.connect(this.f); this.f.connect(this.g); this.g.connect(this.master); n.start();
+  }
+  toggle() {
+    this.enabled = !this.enabled; if (this.enabled) this.init();
+    if (this.master) this.master.gain.setTargetAtTime(this.enabled ? this.volume : 0, this.ctx.currentTime, 0.05);
+    return this.enabled;
+  }
+  update(P, vac = 1.0) {
+    if (!this.ctx || !this.enabled) return;
+    const lp = P > 0 ? Math.log10(P) : 0;
+    this.g.gain.setTargetAtTime(Math.min(0.6, Math.max(0, (lp - 3) * 0.05)) * vac, this.ctx.currentTime, 0.08);
+    this.f.frequency.setTargetAtTime(140 + Math.max(0, lp - 3) * 140, this.ctx.currentTime, 0.1);
+  }
+  boom(str = 1, freq = 60, dur = 0.8) {
+    if (!this.ctx || !this.enabled) return;
+    const t = this.ctx.currentTime, o = this.ctx.createOscillator(), g = this.ctx.createGain();
+    o.type = "sine"; o.frequency.setValueAtTime(freq, t); o.frequency.exponentialRampToValueAtTime(16, t + dur);
+    g.gain.setValueAtTime(Math.min(0.9, 0.38 * str), t); g.gain.exponentialRampToValueAtTime(0.001, t + dur);
+    o.connect(g); g.connect(this.master); o.start(t); o.stop(t + dur);
+  }
+  hiss(dur = 0.5, freq = 3000, vol = 0.25) {
+    if (!this.ctx || !this.enabled) return;
+    const t = this.ctx.currentTime, b = this.ctx.createBuffer(1, Math.floor(this.ctx.sampleRate*dur), this.ctx.sampleRate);
+    const d = b.getChannelData(0); for (let i=0;i<d.length;i++) d[i]=(Math.random()*2-1)*(1-i/d.length);
+    const s = this.ctx.createBufferSource(); s.buffer = b;
+    const f = this.ctx.createBiquadFilter(); f.type="bandpass"; f.frequency.value=freq;
+    const g = this.ctx.createGain(); g.gain.value=vol;
+    s.connect(f); f.connect(g); g.connect(this.master); s.start(t);
+  }
+}
+
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0x0b1222);
+const camera = new THREE.PerspectiveCamera(55, innerWidth/innerHeight, 0.1, 6000);
+camera.position.set(0, 3.2, 6.2);
+
+const renderer = new THREE.WebGLRenderer({ antialias: true });
+renderer.setSize(innerWidth, innerHeight);
+renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+document.body.appendChild(renderer.domElement);
+
+const controls = new OrbitControls(camera, renderer.domElement);
+controls.enableDamping = true; controls.target.set(0, 1.0, 0);
+scene.add(new THREE.AmbientLight(0x88a0cc, 0.7));
+const sun = new THREE.DirectionalLight(0xfff4e0, 1.3); sun.position.set(18, 30, 15); scene.add(sun);
+
+// === REAL GPGPU 128x128 PING-PONG FBO (Thermal + Smoke/Fluid Field with Room Obstacle Mask) ===
+const rtOpts = { minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter, format: THREE.RGBAFormat, type: THREE.UnsignedByteType, depthBuffer: false, stencilBuffer: false };
+let rtA = new THREE.WebGLRenderTarget(128, 128, rtOpts);
+let rtB = new THREE.WebGLRenderTarget(128, 128, rtOpts);
+const gpgpuScene = new THREE.Scene();
+const gpgpuCam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
+const gpgpuMat = new THREE.ShaderMaterial({
+  uniforms: {
+    uPrev: { value: null },
+    uPowerNorm: { value: 0.05 },
+    uDoorOpen: { value: 0.0 },
+    uTime: { value: 0 }
+  },
+  vertexShader: `varying vec2 vUv; void main(){ vUv=uv; gl_Position=vec4(position.xy,0.0,1.0); }`,
+  fragmentShader: `
+    uniform sampler2D uPrev;
+    uniform float uPowerNorm, uDoorOpen, uTime;
+    varying vec2 vUv;
+    void main(){
+      vec2 px = vec2(1.0 / 128.0);
+      // Room obstacle mask around center (0.35..0.65) with door on right edge
+      bool wall = (abs(vUv.x - 0.35) < 0.014 && abs(vUv.y - 0.5) < 0.16) ||
+                  (abs(vUv.y - 0.35) < 0.014 && abs(vUv.x - 0.5) < 0.16) ||
+                  (abs(vUv.y - 0.65) < 0.014 && abs(vUv.x - 0.5) < 0.16) ||
+                  (abs(vUv.x - 0.65) < 0.014 && abs(vUv.y - 0.5) < 0.16 && (uDoorOpen < 0.5 || abs(vUv.y - 0.5) > 0.05));
+      if (wall) { gl_FragColor = vec4(0.0, 0.0, 0.0, 1.0); return; }
+      // Advect slightly outward + swirl (2.5D convection)
+      vec2 dir = vUv - vec2(0.5);
+      vec2 swirl = vec2(-dir.y, dir.x) * 0.004 * uPowerNorm;
+      vec2 sampleUv = clamp(vUv - dir * 0.003 * uPowerNorm + swirl, px, 1.0 - px);
+      vec4 c = texture2D(uPrev, sampleUv);
+      vec4 l = texture2D(uPrev, vUv - vec2(px.x, 0.0));
+      vec4 r = texture2D(uPrev, vUv + vec2(px.x, 0.0));
+      vec4 d = texture2D(uPrev, vUv - vec2(0.0, px.y));
+      vec4 u = texture2D(uPrev, vUv + vec2(0.0, px.y));
+      float diff = (l.r + r.r + d.r + u.r) * 0.25;
+      float heat = mix(c.r, diff, 0.35) * 0.985;
+      float dist = length(vUv - vec2(0.5));
+      heat += exp(-dist * dist * 420.0) * (0.04 + 0.35 * uPowerNorm);
+      float smoke = clamp(mix(c.g, (l.g+r.g+d.g+u.g)*0.25, 0.4)*0.99 + heat*0.03, 0.0, 1.0);
+      gl_FragColor = vec4(clamp(heat, 0.0, 1.0), smoke, clamp(abs(r.r - l.r) * 8.0, 0.0, 1.0), 1.0);
+    }
+  `
+});
+gpgpuScene.add(new THREE.Mesh(new THREE.PlaneGeometry(2, 2), gpgpuMat));
+
+// Ground displaying GPGPU thermal/fluid field
+const groundMat = new THREE.ShaderMaterial({
+  uniforms: { uField: { value: rtA.texture } },
+  vertexShader: `varying vec2 vUv; void main(){ vUv=uv; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0); }`,
+  fragmentShader: `
+    uniform sampler2D uField;
+    varying vec2 vUv;
+    void main(){
+      vec4 f = texture2D(uField, vUv);
+      vec3 base = vec3(0.11, 0.14, 0.20);
+      vec3 hot = mix(vec3(0.85, 0.18, 0.03), vec3(1.0, 0.92, 0.55), smoothstep(0.35, 0.9, f.r));
+      vec3 col = mix(base, hot, smoothstep(0.03, 0.55, f.r));
+      col += vec3(0.12, 0.16, 0.22) * f.g * 0.35;
+      gl_FragColor = vec4(col, 1.0);
+    }
+  `
+});
+const ground = new THREE.Mesh(new THREE.PlaneGeometry(28, 28), groundMat);
+ground.rotation.x = -Math.PI / 2; scene.add(ground);
+
+// Room & ceiling rollover flames (Flashover)
+const roomGroup = new THREE.Group(); scene.add(roomGroup);
+const rWallMat = new THREE.MeshStandardMaterial({ color: 0xcbd5e1, transparent: true, opacity: 0.45 });
+const w1 = new THREE.Mesh(new THREE.BoxGeometry(0.16, 3.2, 8.4), rWallMat); w1.position.set(-4.2, 1.6, 0); roomGroup.add(w1);
+const w2 = new THREE.Mesh(new THREE.BoxGeometry(8.4, 3.2, 0.16), rWallMat); w2.position.set(0, 1.6, -4.2); roomGroup.add(w2);
+const rolloverPlane = new THREE.Mesh(
+  new THREE.PlaneGeometry(8.2, 8.2),
+  new THREE.MeshBasicMaterial({ color: 0xff5500, transparent: true, opacity: 0, side: THREE.DoubleSide })
+);
+rolloverPlane.rotation.x = Math.PI / 2; rolloverPlane.position.y = 3.05; roomGroup.add(rolloverPlane);
+
+// Indestructible Box + UV/X-Ray Plasma Fireball
+const boxMat = new THREE.MeshStandardMaterial({ color: 0x3b4456, metalness: 0.75, roughness: 0.25 });
+const boxMesh = new THREE.Mesh(new THREE.BoxGeometry(1, 1, 1), boxMat);
+boxMesh.position.y = 0.5; scene.add(boxMesh);
+
+const plasmaMat = new THREE.ShaderMaterial({
+  uniforms: { uTime: { value: 0 }, uIntensity: { value: 0 } },
+  transparent: true, blending: THREE.AdditiveBlending, depthWrite: false,
+  vertexShader: `
+    uniform float uTime;
+    varying vec3 vNorm, vPos;
+    void main(){
+      vNorm = normal;
+      float n = sin(position.x*6.0+uTime*5.0)*cos(position.y*6.0-uTime*4.0)*0.08;
+      vec3 p = position * (1.0 + n);
+      vPos = p;
+      gl_Position = projectionMatrix * modelViewMatrix * vec4(p, 1.0);
+    }
+  `,
+  fragmentShader: `
+    uniform float uTime, uIntensity;
+    varying vec3 vNorm, vPos;
+    void main(){
+      float rim = pow(1.0 - abs(vNorm.z), 1.6);
+      vec3 core = mix(vec3(0.65, 0.88, 1.0), vec3(1.0, 1.0, 1.0), 0.7);
+      vec3 edge = vec3(0.35, 0.65, 1.0);
+      vec3 col = mix(core, edge, rim);
+      gl_FragColor = vec4(col * (1.2 + uIntensity), clamp(uIntensity * 0.9, 0.0, 0.95));
+    }
+  `
+});
+const plasmaSphere = new THREE.Mesh(new THREE.SphereGeometry(1, 36, 36), plasmaMat);
+plasmaSphere.position.y = 0.5; scene.add(plasmaSphere);
+
+// Sedov-Taylor shockwave sphere
+const shockMesh = new THREE.Mesh(
+  new THREE.SphereGeometry(1, 32, 24),
+  new THREE.MeshBasicMaterial({ color: 0xbae6fd, transparent: true, opacity: 0, wireframe: true })
+);
+shockMesh.position.y = 0.5; scene.add(shockMesh);
+
+// Post-processing RenderTarget + Schlieren / Heat Haze pass
+const mainRT = new THREE.WebGLRenderTarget(innerWidth, innerHeight);
+const postScene = new THREE.Scene(), postCam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
+const postMat = new THREE.ShaderMaterial({
+  uniforms: {
+    tScene: { value: mainRT.texture },
+    uTime: { value: 0 },
+    uHeat: { value: 0.2 },
+    uSchlieren: { value: 0.0 }
+  },
+  vertexShader: `varying vec2 vUv; void main(){ vUv=uv; gl_Position=vec4(position.xy,0.0,1.0); }`,
+  fragmentShader: `
+    uniform sampler2D tScene;
+    uniform float uTime, uHeat, uSchlieren;
+    varying vec2 vUv;
+    void main(){
+      vec2 c = vUv - vec2(0.5, 0.45);
+      float plume = exp(-c.x*c.x*32.0) * smoothstep(-0.15, 0.35, c.y) * exp(-max(0.0, c.y)*3.5);
+      float wave = sin(vUv.y * 55.0 - uTime * 9.0 + sin(vUv.x * 24.0) * 2.0);
+      float grad = cos(vUv.y * 55.0 - uTime * 9.0) * plume * uHeat;
+      vec2 uv = vUv + vec2(wave * 0.004 * plume * uHeat, 0.0);
+      vec3 col = texture2D(tScene, clamp(uv, 0.001, 0.999)).rgb;
+      if (uSchlieren > 0.5) {
+        float lum = dot(col, vec3(0.299, 0.587, 0.114));
+        float knife = clamp(0.45 + grad * 1.65 + (lum - 0.3) * 0.45, 0.0, 1.0);
+        col = vec3(knife * 0.92, knife * 0.97, min(1.0, knife * 1.08));
+      }
+      gl_FragColor = vec4(col, 1.0);
+    }
+  `
+});
+postScene.add(new THREE.Mesh(new THREE.PlaneGeometry(2, 2), postMat));
+
+// State
+let stepIdx = 1, tempK = 338, ceilTemp = T_AMB, flashover = false, schlieren = false;
+let shockR = 0, sonicActive = false, sonicDist = 0, sonicTargetDist = 0, camShake = 0;
+const audio = new ProceduralAudio();
+
+const stepsEl = document.getElementById('powerSteps');
+const slider = document.getElementById('powerSlider');
+POWER_STEPS.forEach((s, i) => {
+  const b = document.createElement('button');
+  b.className = 'pstep' + (i === 13 ? ' pw' : ''); b.textContent = s.label;
+  b.onclick = () => setPowerStep(i); stepsEl.appendChild(b);
+});
+function setPowerStep(i) {
+  stepIdx = Math.max(0, Math.min(13, i)); slider.value = stepIdx;
+  [...stepsEl.children].forEach((c, idx) => c.classList.toggle('active', idx === stepIdx));
+}
+setPowerStep(1);
+slider.oninput = e => setPowerStep(parseInt(e.target.value, 10));
+
+function toggleSchlieren(force) {
+  schlieren = force !== undefined ? force : !schlieren;
+  document.getElementById('btnSchlieren').classList.toggle('active', schlieren);
+}
+document.getElementById('btnSchlieren').onclick = () => toggleSchlieren();
+document.getElementById('btnAudio').onclick = e => { const on = audio.toggle(); e.target.textContent = on ? '🔊 Audio' : '🔇 Audio'; e.target.classList.toggle('ok', on); };
+
+// 4 One-Click Scientific Scenarios
+document.getElementById('scSchlieren').onclick = () => {
+  setPowerStep(1); tempK = 338; flashover = false; ceilTemp = 310;
+  camera.position.set(0, 2.0, 5.0); controls.target.set(0, 1.2, 0);
+  toggleSchlieren(true);
+};
+document.getElementById('scFlashover').onclick = () => {
+  toggleSchlieren(false); setPowerStep(3); tempK = 920; ceilTemp = 820; flashover = false;
+  camera.position.set(5.5, 2.8, 7.5); controls.target.set(0, 1.5, 0);
+};
+document.getElementById('scPlasma').onclick = () => {
+  toggleSchlieren(false); setPowerStep(8); tempK = 28500;
+  camera.position.set(0, 14, 40); controls.target.set(0, 3, 0);
+};
+document.getElementById('scThunder').onclick = () => {
+  toggleSchlieren(false); setPowerStep(12); tempK = 180000;
+  camera.position.set(0, 180, 2000); controls.target.set(0, 20, 0);
+  shockR = 1; sonicActive = true; sonicDist = 0; sonicTargetDist = 2000;
+};
+document.getElementById('btnReset').onclick = () => {
+  toggleSchlieren(false); setPowerStep(1); tempK = 338; ceilTemp = T_AMB; flashover = false;
+  sonicActive = false; shockR = 0; camera.position.set(0, 3.2, 6.2); controls.target.set(0, 1, 0);
+};
+window.addEventListener('keydown', e => {
+  if (e.key === 'ArrowRight') setPowerStep(stepIdx + 1);
+  if (e.key === 'ArrowLeft') setPowerStep(stepIdx - 1);
+  if (e.key.toLowerCase() === 's') toggleSchlieren();
+});
+window.addEventListener('resize', () => {
+  camera.aspect = innerWidth/innerHeight; camera.updateProjectionMatrix();
+  renderer.setSize(innerWidth, innerHeight); mainRT.setSize(innerWidth, innerHeight);
+});
+
+const pCtx = document.getElementById('planckChart').getContext('2d');
+function drawPlanck(K) {
+  pCtx.clearRect(0, 0, 290, 105);
+  // UV opacity wall (<185 nm) shaded purple-red on left
+  pCtx.fillStyle = 'rgba(244, 63, 94, 0.22)'; pCtx.fillRect(0, 0, 62, 105);
+  pCtx.fillStyle = '#fda4af'; pCtx.font = '9.5px monospace'; pCtx.fillText('<185 nm (O₂/N₂)', 4, 12);
+  // Visible band 380-750 nm
+  pCtx.fillStyle = 'rgba(110, 231, 255, 0.12)'; pCtx.fillRect(92, 0, 36, 105);
+  pCtx.fillStyle = '#6ee7ff'; pCtx.fillText('VIS', 98, 12);
+  // Planck curve on log-wavelength axis (50 nm .. 15000 nm)
+  const wienNm = 2.89777e6 / Math.max(293, K);
+  pCtx.strokeStyle = wienNm < 185 ? '#6ee7ff' : '#ff6b2b'; pCtx.lineWidth = 2; pCtx.beginPath();
+  for (let x = 0; x < 290; x++) {
+    const nm = Math.pow(10, 1.7 + (x / 290) * 2.5); // 50 nm -> 15800 nm
+    const ratio = wienNm / nm;
+    const val = Math.pow(ratio, 5) / (Math.exp(Math.min(40, 4.965 * ratio)) - 1 + 1e-6);
+    const norm = Math.min(1, val * 1.45);
+    const y = 98 - norm * 78;
+    if (x === 0) pCtx.moveTo(x, y); else pCtx.lineTo(x, y);
+  }
+  pCtx.stroke();
+}
+
+const clock = new THREE.Clock();
+function animate() {
+  requestAnimationFrame(animate);
+  const dt = Math.min(clock.getDelta(), 0.05);
+  const t = clock.elapsedTime;
+  const P = POWER_STEPS[stepIdx].p;
+  tempK = stepThermodynamics(tempK, P, dt);
+
+  // Radiosity ceiling temp & Flashover (>560°C = 833K)
+  const targetCeil = T_AMB + Math.min(1100, Math.pow(Math.max(0, P) / 350, 0.42));
+  ceilTemp += (targetCeil - ceilTemp) * dt * 0.45;
+  if (ceilTemp > 833 && !flashover) { flashover = true; audio.boom(1.1, 85, 0.7); }
+  if (P < 1e4) flashover = false;
+  rolloverPlane.material.opacity = flashover ? 0.62 + 0.15 * Math.sin(t * 14) : Math.max(0, (ceilTemp - 650) / 400);
+
+  // Wien peak & UV/X-ray Plasma Fireball radius R_eff
+  const wienNm = 2.89777e6 / Math.max(293, tempK);
+  const isPlasma = wienNm < 185 || P >= 1.875e9;
+  const rEff = isPlasma ? Math.min(85, 0.8 + Math.pow(P / 1.875e8, 0.34) * 1.4) : 0.5;
+  plasmaSphere.visible = isPlasma;
+  plasmaSphere.scale.setScalar(rEff);
+  plasmaMat.uniforms.uTime.value = t;
+  plasmaMat.uniforms.uIntensity.value = isPlasma ? Math.min(2.5, Math.log10(P / 1e8) * 0.45) : 0;
+
+  // Dynamic ND sky darkening at GW+
+  const ndDark = isPlasma ? Math.max(0.08, 1.0 - Math.log10(P / 1e8) * 0.16) : 1.0;
+  scene.background.setRGB(0.043 * ndDark, 0.07 * ndDark, 0.135 * ndDark);
+
+  // Sedov-Taylor shockwave & physical speed-of-sound delay (343 m/s)
+  if (shockR > 0) {
+    shockR += dt * 420;
+    shockMesh.scale.setScalar(shockR);
+    shockMesh.material.opacity = Math.max(0, 0.65 - shockR / 2200);
+    if (shockR > 2200) shockR = 0;
+  }
+  if (sonicActive) {
+    sonicDist += 343 * dt;
+    const remS = Math.max(0, (sonicTargetDist - sonicDist) / 343);
+    document.getElementById('tSonic').textContent = remS > 0 ? `Nadchodzi za ${remS.toFixed(2)} s` : 'GROM DOTARŁ! 💥';
+    if (sonicDist >= sonicTargetDist) {
+      sonicActive = false; camShake = 1.0; audio.boom(2.0, 36, 1.5);
+    }
+  } else if (camShake <= 0.01) {
+    document.getElementById('tSonic').textContent = 'Brak fali';
+  }
+  if (camShake > 0) {
+    camera.position.x += (Math.random()-0.5) * camShake * 18;
+    camera.position.y += (Math.random()-0.5) * camShake * 12;
+    camShake = Math.max(0, camShake - dt * 1.5);
+  }
+
+  // Run GPGPU 128x128 Ping-Pong step
+  gpgpuMat.uniforms.uPrev.value = rtA.texture;
+  gpgpuMat.uniforms.uPowerNorm.value = P > 0 ? Math.min(1, Math.log10(P) / 14) : 0;
+  gpgpuMat.uniforms.uDoorOpen.value = flashover ? 1.0 : 0.0;
+  gpgpuMat.uniforms.uTime.value = t;
+  renderer.setRenderTarget(rtB);
+  renderer.render(gpgpuScene, gpgpuCam);
+  [rtA, rtB] = [rtB, rtA];
+  groundMat.uniforms.uField.value = rtA.texture;
+
+  // Box blackbody
+  const bb = kelvinToRGB(tempK);
+  boxMat.color.setRGB(bb.r, bb.g, bb.b); boxMat.emissive.setRGB(bb.r, bb.g, bb.b); boxMat.emissiveIntensity = bb.glow;
+  audio.update(P, 1.0);
+
+  // Render 3D scene -> mainRT -> Schlieren / Heat Haze post-process
+  renderer.setRenderTarget(mainRT);
+  renderer.render(scene, camera);
+  postMat.uniforms.uTime.value = t;
+  postMat.uniforms.uHeat.value = Math.min(2.2, Math.max(0.15, (tempK - 293) / 120));
+  postMat.uniforms.uSchlieren.value = schlieren ? 1.0 : 0.0;
+  renderer.setRenderTarget(null);
+  renderer.render(postScene, postCam);
+
+  // HUD & Planck chart
+  const camDist = camera.position.distanceTo(boxMesh.position);
+  document.getElementById('tPT').textContent = `${fmtPower(P)} / ${fmtTemp(tempK)}`;
+  document.getElementById('tWien').textContent = wienNm < 185 ? `${wienNm.toFixed(1)} nm (UV/X-Ray!)` : `${Math.round(wienNm)} nm`;
+  document.getElementById('tReff').textContent = isPlasma ? `${rEff.toFixed(1)} m (KULA PLAZMY)` : '0.50 m (brak plazmy)';
+  document.getElementById('tCeil').textContent = fmtTemp(ceilTemp);
+  document.getElementById('tFlash').textContent = flashover ? 'AKTYWNY ROLLOVER 🔥' : 'Brak';
+  document.getElementById('tDist').textContent = camDist >= 1000 ? (camDist/1000).toFixed(2) + ' km' : camDist.toFixed(1) + ' m';
+  drawPlanck(tempK);
+
+  controls.update();
+}
+animate();
+</script>
+</body>
+</html>

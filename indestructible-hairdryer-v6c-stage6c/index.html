@@ -1,0 +1,506 @@
+<!DOCTYPE html>
+<html lang="pl">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Etap 6C (Hipersonika RK4, Lufa 11 PW & Kamera EV/ND) — Niezniszczalna Suszarka 3D</title>
+<script type="importmap">
+{
+  "imports": {
+    "three": "https://unpkg.com/three@0.160.0/build/three.module.js",
+    "three/addons/": "https://unpkg.com/three@0.160.0/examples/jsm/"
+  }
+}
+</script>
+<style>
+  :root {
+    --bg: #070a11; --panel: rgba(12, 17, 29, 0.86); --border: rgba(110, 145, 210, 0.28);
+    --text: #e9f0ff; --muted: #93a6cc; --accent: #ff6b2b; --cyan: #6ee7ff; --ok: #34d399; --warn: #fbbf24; --danger: #f43f5e;
+    --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    --sans: system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+  }
+  * { box-sizing: border-box; user-select: none; }
+  html, body { margin: 0; padding: 0; width: 100%; height: 100%; overflow: hidden; background: var(--bg); color: var(--text); font-family: var(--sans); }
+  canvas { display: block; }
+  .hud { position: fixed; inset: 0; pointer-events: none; z-index: 10; }
+  .panel { pointer-events: auto; background: var(--panel); backdrop-filter: blur(10px); border: 1px solid var(--border); border-radius: 12px; padding: 11px 13px; box-shadow: 0 8px 30px rgba(0,0,0,0.45); }
+  .topbar { position: absolute; top: 10px; left: 10px; right: 10px; display: flex; justify-content: space-between; align-items: flex-start; gap: 8px; flex-wrap: wrap; }
+  .row { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+  .badge { font-family: var(--mono); font-size: 11px; padding: 3px 8px; border-radius: 999px; background: rgba(255,107,43,0.16); border: 1px solid rgba(255,107,43,0.45); color: #ffb37a; }
+  .btn { pointer-events: auto; font-family: var(--sans); font-size: 11.5px; font-weight: 600; padding: 6px 10px; border-radius: 8px; border: 1px solid var(--border); background: rgba(22, 31, 52, 0.92); color: var(--text); cursor: pointer; transition: 0.15s; text-decoration: none; display: inline-flex; align-items: center; gap: 4px; }
+  .btn:hover { border-color: var(--cyan); background: rgba(32, 46, 77, 0.96); }
+  .btn.active { border-color: var(--accent); background: rgba(255, 107, 43, 0.28); color: #fff; }
+  .btn.danger { border-color: var(--danger); background: rgba(244, 63, 94, 0.25); color: #ffd5dd; }
+  .btn.warn { border-color: var(--warn); background: rgba(251, 191, 36, 0.18); color: #fde68a; }
+  .btn.ok { border-color: var(--ok); background: rgba(52, 211, 153, 0.2); color: #a7f3d0; }
+  .telemetry { position: absolute; top: 68px; left: 10px; width: 285px; font-size: 11.5px; }
+  .kv { display: flex; justify-content: space-between; margin: 3px 0; gap: 8px; }
+  .kv span:first-child { color: var(--muted); }
+  .kv strong { font-family: var(--mono); font-size: 11.5px; color: var(--text); text-align: right; }
+  .right-col { position: absolute; top: 68px; right: 10px; width: 315px; display: flex; flex-direction: column; gap: 8px; font-size: 12px; }
+  .right-col h4 { margin: 0 0 5px; font-size: 13px; color: var(--cyan); }
+  .dial-bar { position: absolute; bottom: 10px; left: 10px; right: 10px; display: flex; flex-direction: column; gap: 7px; }
+  .power-steps { display: grid; grid-template-columns: repeat(14, minmax(46px, 1fr)); gap: 4px; overflow-x: auto; }
+  .pstep { font-family: var(--mono); font-size: 10px; padding: 5px 3px; text-align: center; border-radius: 6px; border: 1px solid var(--border); background: rgba(15, 22, 38, 0.92); color: var(--muted); cursor: pointer; }
+  .pstep:hover { color: #fff; border-color: var(--cyan); }
+  .pstep.active { background: linear-gradient(135deg, #ff6b2b, #e85d04); color: #fff; border-color: #ff9f68; font-weight: 700; }
+  .pstep.pw { border-color: rgba(244,63,94,0.65); color: #fda4af; }
+  .slider { width: 100%; accent-color: var(--accent); cursor: pointer; }
+  .small { font-size: 11px; color: var(--muted); }
+  .chart-canvas { width: 100%; height: 105px; background: #050811; border: 1px solid var(--border); border-radius: 8px; display: block; }
+  .escape-badge{padding:6px 10px;border-radius:8px;font-family:var(--mono);font-size:11.5px;font-weight:700;text-align:center;margin-top:6px;}
+</style>
+</head>
+<body>
+
+<div class="hud">
+  <div class="topbar">
+    <div class="panel row">
+      <span class="badge">v6C • ETAP 6C (HIPERSONIKA RK4 &amp; ARMATA 11 PW)</span>
+      <button class="btn" id="scBiomes">🧊 Kontrast Biomów (18.75 TW)</button>
+      <button class="btn warn" id="scShallow">💧 Płytki Strzał (5 m)</button>
+      <button class="btn danger" id="scCannon">🚀 Armata 11 PW (90 m)</button>
+      <button class="btn ok" id="scND">📷 Test Filtra ND</button>
+    </div>
+    <div class="panel row">
+      <button class="btn" id="btnAudio">🔇 Audio</button>
+      <button class="btn" id="btnReset">↺ Reset</button>
+    </div>
+  </div>
+
+  <div class="panel telemetry">
+    <div class="kv"><span>Scena / Skala</span><strong id="tMode">Akt IV: Jezioro i Orbita</strong></div>
+    <div class="kv"><span>Głębokość zanurzenia d₀</span><strong id="tDepth">90 m</strong></div>
+    <input type="range" id="depthSlider" min="5" max="150" step="5" value="90" class="slider" />
+    <div class="kv"><span>Wysokość h (RK4)</span><strong id="tAlt">0.0 km</strong></div>
+    <div class="kv"><span>Prędkość v / Mach</span><strong id="tVel">0 m/s (M 0.0)</strong></div>
+    <div class="kv"><span>Ciśnienie dyn. Max-Q</span><strong id="tQ">0 kPa</strong></div>
+    <div class="kv"><span>Energia orbitalna ε</span><strong id="tOrb">-62.5 MJ/kg</strong></div>
+    <div class="kv"><span>Biom (Akt III)</span><strong id="tBiome">—</strong></div>
+    <div class="kv"><span>Kamera EV / Filtr ND</span><strong id="tEV">EV 14.0 • ND 1×</strong></div>
+    <div class="kv"><span>Skala czasu</span><strong id="tTimeScale">1.00×</strong></div>
+    <div id="escapeStatus" class="escape-badge" style="background:rgba(148,163,184,0.16);color:#cbd5e1;">GOTOWY DO STARTU</div>
+  </div>
+
+  <div class="right-col">
+    <div class="panel">
+      <h4>📈 Profil Lotu RK4 (Prędkość vs v_esc 11.2 km/s)</h4>
+      <canvas id="rk4Chart" class="chart-canvas" width="290" height="105"></canvas>
+      <div class="small" style="margin-top:4px;">Głębokość <code>5 m</code> → para ucieka bokiem (ε &lt; 0, powrót). Głębokość <code>90 m</code> → woda działa jak lufa działa (ε &gt; 0, ucieczka!).</div>
+    </div>
+  </div>
+
+  <div class="panel dial-bar">
+    <input type="range" min="0" max="13" step="1" value="1" class="slider" id="powerSlider" />
+    <div class="power-steps" id="powerSteps"></div>
+  </div>
+</div>
+
+<script type="module">
+import * as THREE from 'three';
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+
+const POWER_STEPS = [
+  { p: 0,       label: "0 W",       tag: "Wyłączona" },
+  { p: 1.875e3, label: "1.875 kW",  tag: "Grzejnik" },
+  { p: 1.875e4, label: "18.75 kW",  tag: "Piec" },
+  { p: 1.875e5, label: "187.5 kW",  tag: "Żar" },
+  { p: 1.875e6, label: "1.875 MW",  tag: "Lawa" },
+  { p: 1.875e7, label: "18.75 MW",  tag: "Stal" },
+  { p: 1.875e8, label: "187.5 MW",  tag: "Biel" },
+  { p: 1.875e9, label: "1.875 GW",  tag: "Krater" },
+  { p: 1.875e10,label: "18.75 GW",  tag: "Start" },
+  { p: 1.875e11,label: "187.5 GW",  tag: "Skoki" },
+  { p: 1.875e12,label: "1.875 TW",  tag: "Fale" },
+  { p: 1.875e13,label: "18.75 TW",  tag: "Kontynent" },
+  { p: 1.875e14,label: "187.5 TW",  tag: "Plazma" },
+  { p: 1.1e16,  label: "11 PW",     tag: "Kosmos" }
+];
+const SIGMA = 5.670374419e-8, AREA_BOX = 6.0, T_AMB = 293.15;
+
+function stepThermodynamics(T, P, dt, cBox = 65000, hMult = 1.0) {
+  const sub = 6, hdt = Math.min(dt, 0.05) / sub;
+  let cur = T;
+  for (let i = 0; i < sub; i++) {
+    const dT = Math.max(0, cur - T_AMB);
+    const hConv = (8.5 + 1.8 * Math.pow(dT, 0.33)) * hMult;
+    const qRad = 0.92 * SIGMA * AREA_BOX * (Math.pow(cur, 4) - Math.pow(T_AMB, 4));
+    const qConv = hConv * AREA_BOX * (cur - T_AMB);
+    const effC = cBox * (1 + Math.pow(Math.max(0, P) / 1e7, 0.55));
+    cur = Math.max(T_AMB, cur + ((P - qRad - qConv) / effC) * hdt);
+    const tEq = Math.pow(Math.max(0, P) / (0.92 * SIGMA * AREA_BOX) + Math.pow(T_AMB, 4), 0.25);
+    if (P > 1e5 && cur > tEq * 1.05) cur = tEq;
+  }
+  return cur;
+}
+
+function kelvinToRGB(K) {
+  if (K < 700) return { r: 0.17, g: 0.20, b: 0.25, glow: 0 };
+  const t = Math.min(40000, K) / 100;
+  let r, g, b;
+  if (t <= 66) {
+    r = 255;
+    g = Math.max(0, Math.min(255, 99.4708 * Math.log(Math.max(1, t)) - 161.1196));
+    b = t <= 19 ? 0 : Math.max(0, Math.min(255, 138.5177 * Math.log(t - 10) - 305.0448));
+  } else {
+    r = Math.max(0, Math.min(255, 329.6987 * Math.pow(t - 60, -0.1332)));
+    g = Math.max(0, Math.min(255, 288.1221 * Math.pow(t - 60, -0.0755)));
+    b = 255;
+  }
+  const fade = Math.min(1, (K - 700) / 450);
+  const glow = Math.min(14, Math.pow(Math.max(0, (K - 700) / 900), 1.35));
+  return { r: 0.17*(1-fade)+(r/255)*fade, g: 0.2*(1-fade)+(g/255)*fade, b: 0.25*(1-fade)+(b/255)*fade, glow };
+}
+
+function fmtPower(p) {
+  if (p === 0) return "0 W";
+  const u = ["W","kW","MW","GW","TW","PW"]; let i = 0, v = p;
+  while (v >= 1000 && i < u.length - 1) { v /= 1000; i++; }
+  return (v >= 100 ? v.toFixed(1) : v >= 10 ? v.toFixed(2) : v.toFixed(3)) + " " + u[i];
+}
+function fmtTemp(K) {
+  const c = K - 273.15;
+  return c > 1e4 ? (c/1000).toFixed(1) + " tys. °C" : Math.round(c).toLocaleString("pl-PL") + " °C";
+}
+
+class ProceduralAudio {
+  constructor() { this.ctx = null; this.enabled = false; this.volume = 0.38; }
+  init() {
+    if (this.ctx) { if (this.ctx.state === "suspended") this.ctx.resume(); return; }
+    const AC = window.AudioContext || window.webkitAudioContext;
+    this.ctx = new AC(); this.master = this.ctx.createGain(); this.master.gain.value = this.volume;
+    this.master.connect(this.ctx.destination);
+    const buf = this.ctx.createBuffer(1, this.ctx.sampleRate * 2, this.ctx.sampleRate);
+    const d = buf.getChannelData(0); let l = 0;
+    for (let i=0;i<d.length;i++){ l=(l+0.04*(Math.random()*2-1))/1.04; d[i]=l*3; }
+    const n = this.ctx.createBufferSource(); n.buffer = buf; n.loop = true;
+    this.f = this.ctx.createBiquadFilter(); this.f.type="lowpass"; this.f.frequency.value=200;
+    this.g = this.ctx.createGain(); this.g.gain.value=0;
+    n.connect(this.f); this.f.connect(this.g); this.g.connect(this.master); n.start();
+  }
+  toggle() {
+    this.enabled = !this.enabled; if (this.enabled) this.init();
+    if (this.master) this.master.gain.setTargetAtTime(this.enabled ? this.volume : 0, this.ctx.currentTime, 0.05);
+    return this.enabled;
+  }
+  update(P, vac = 1.0) {
+    if (!this.ctx || !this.enabled) return;
+    const lp = P > 0 ? Math.log10(P) : 0;
+    this.g.gain.setTargetAtTime(Math.min(0.6, Math.max(0, (lp - 3) * 0.05)) * vac, this.ctx.currentTime, 0.08);
+    this.f.frequency.setTargetAtTime(140 + Math.max(0, lp - 3) * 140, this.ctx.currentTime, 0.1);
+  }
+  boom(str = 1, freq = 60, dur = 0.8) {
+    if (!this.ctx || !this.enabled) return;
+    const t = this.ctx.currentTime, o = this.ctx.createOscillator(), g = this.ctx.createGain();
+    o.type = "sine"; o.frequency.setValueAtTime(freq, t); o.frequency.exponentialRampToValueAtTime(16, t + dur);
+    g.gain.setValueAtTime(Math.min(0.9, 0.38 * str), t); g.gain.exponentialRampToValueAtTime(0.001, t + dur);
+    o.connect(g); g.connect(this.master); o.start(t); o.stop(t + dur);
+  }
+  hiss(dur = 0.5, freq = 3000, vol = 0.25) {
+    if (!this.ctx || !this.enabled) return;
+    const t = this.ctx.currentTime, b = this.ctx.createBuffer(1, Math.floor(this.ctx.sampleRate*dur), this.ctx.sampleRate);
+    const d = b.getChannelData(0); for (let i=0;i<d.length;i++) d[i]=(Math.random()*2-1)*(1-i/d.length);
+    const s = this.ctx.createBufferSource(); s.buffer = b;
+    const f = this.ctx.createBiquadFilter(); f.type="bandpass"; f.frequency.value=freq;
+    const g = this.ctx.createGain(); g.gain.value=vol;
+    s.connect(f); f.connect(g); g.connect(this.master); s.start(t);
+  }
+}
+
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0x3b82f6); // Midday blue sky -> darkens physically via EV/ND!
+const camera = new THREE.PerspectiveCamera(55, innerWidth/innerHeight, 0.1, 8000);
+camera.position.set(18, 12, 26);
+
+const renderer = new THREE.WebGLRenderer({ antialias: true });
+renderer.setSize(innerWidth, innerHeight);
+renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+document.body.appendChild(renderer.domElement);
+
+const controls = new OrbitControls(camera, renderer.domElement);
+controls.enableDamping = true; controls.target.set(0, 2, 0);
+scene.add(new THREE.AmbientLight(0x8fa8d4, 0.75));
+const sun = new THREE.DirectionalLight(0xfff5e4, 1.5); sun.position.set(60, 90, 45); scene.add(sun);
+
+// === ACT III GROUP: 3 Subarctic Biomes (Ice η=1.0, Forest η=0.55, Rock η=0.28) ===
+const act3Group = new THREE.Group(); act3Group.visible = false; scene.add(act3Group);
+const biomeDefs = [
+  { name: "❄️ Lód (η=1.00)",   eta: 1.00, col: 0xdbeafe, x0: -90, x1: -30 },
+  { name: "🌲 Las (η=0.55)",   eta: 0.55, col: 0x1e4d35, x0: -30, x1: 30 },
+  { name: "🪨 Skała (η=0.28)", eta: 0.28, col: 0x4b5563, x0: 30,  x1: 90 }
+];
+biomeDefs.forEach(b => {
+  const m = new THREE.Mesh(new THREE.BoxGeometry(60, 2, 90), new THREE.MeshStandardMaterial({ color: b.col, roughness: 0.9 }));
+  m.position.set((b.x0 + b.x1)/2, -1, 0); act3Group.add(m);
+});
+// Mach-colored trajectory ribbon
+const MAX_TRAIL = 240;
+const trailPos = new Float32Array(MAX_TRAIL * 3);
+const trailCol = new Float32Array(MAX_TRAIL * 3);
+const trailGeo = new THREE.BufferGeometry();
+trailGeo.setAttribute('position', new THREE.BufferAttribute(trailPos, 3));
+trailGeo.setAttribute('color', new THREE.BufferAttribute(trailCol, 3));
+const trailLine = new THREE.Line(trailGeo, new THREE.LineBasicMaterial({ vertexColors: true }));
+act3Group.add(trailLine);
+
+// === ACT IV GROUP: Full 3D Earth with Rayleigh Atmosphere Shader + Great Bear Lake ===
+const act4Group = new THREE.Group(); scene.add(act4Group);
+const R_VIS = 75;
+const earthMesh = new THREE.Mesh(
+  new THREE.SphereGeometry(R_VIS, 64, 64),
+  new THREE.MeshStandardMaterial({ color: 0x154c82, roughness: 0.72, metalness: 0.08 })
+);
+earthMesh.position.set(0, -R_VIS, 0); act4Group.add(earthMesh);
+
+const rayleighAtmo = new THREE.Mesh(
+  new THREE.SphereGeometry(R_VIS + 4.8, 64, 64),
+  new THREE.ShaderMaterial({
+    transparent: true, side: THREE.BackSide, blending: THREE.AdditiveBlending, depthWrite: false,
+    vertexShader: `varying vec3 vN; void main(){ vN = normalize(normalMatrix * normal); gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); }`,
+    fragmentShader: `varying vec3 vN; void main(){ float rim = pow(0.65 - dot(vN, vec3(0,0,1)), 2.8); gl_FragColor = vec4(0.28, 0.68, 1.0, clamp(rim, 0.0, 0.85)); }`
+  })
+);
+rayleighAtmo.position.copy(earthMesh.position); act4Group.add(rayleighAtmo);
+
+const lakeDisc = new THREE.Mesh(new THREE.CircleGeometry(10, 40), new THREE.MeshBasicMaterial({ color: 0x0284c7 }));
+lakeDisc.rotation.x = -Math.PI/2; lakeDisc.position.y = 0.08; act4Group.add(lakeDisc);
+
+const steamJet = new THREE.Mesh(
+  new THREE.CylinderGeometry(0.4, 2.8, 1, 20, 1, true),
+  new THREE.MeshBasicMaterial({ color: 0xf8fafc, transparent: true, opacity: 0, side: THREE.DoubleSide })
+);
+act4Group.add(steamJet);
+
+// Stars
+const sP = new Float32Array(1200*3);
+for (let i=0;i<1200;i++){ const a=Math.random()*Math.PI*2, p=Math.acos(2*Math.random()-1); sP[i*3]=1200*Math.sin(p)*Math.cos(a); sP[i*3+1]=1200*Math.cos(p); sP[i*3+2]=1200*Math.sin(p)*Math.sin(a); }
+const sGeo = new THREE.BufferGeometry(); sGeo.setAttribute('position', new THREE.BufferAttribute(sP, 3));
+const stars = new THREE.Points(sGeo, new THREE.PointsMaterial({ color: 0xffffff, size: 2.0, transparent: true, opacity: 0 }));
+scene.add(stars);
+
+// Indestructible Box + Hypersonic Bow Shock Cone
+const boxMat = new THREE.MeshStandardMaterial({ color: 0x3b4456, metalness: 0.75, roughness: 0.25 });
+const boxMesh = new THREE.Mesh(new THREE.BoxGeometry(1.2, 1.2, 1.2), boxMat);
+scene.add(boxMesh);
+
+const bowShock = new THREE.Mesh(
+  new THREE.ConeGeometry(2.2, 4.2, 24, 1, true),
+  new THREE.MeshBasicMaterial({ color: 0xffa044, transparent: true, opacity: 0, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, depthWrite: false })
+);
+bowShock.position.y = 0.8; boxMesh.add(bowShock);
+
+// Physical Constants for RK4
+const MU_EARTH = 3.986004418e14; // m^3/s^2
+const R_EARTH = 6.371e6;         // m
+const H_SCALE = 8500;            // m
+const RHO0 = 1.225;              // kg/m^3
+
+let mode = 'act4', stepIdx = 1, tempK = T_AMB, d0 = 90;
+let hM = 0, vMS = 0, maxQ = 0, launching = false, timeScale = 1.0, ndRamp = false;
+let bX = -80, bY = 18, bVx = 22, bVy = 0, trailCount = 0;
+const vHist = [];
+const audio = new ProceduralAudio();
+
+function rk4Step(h, v, dt, thrustAcc) {
+  const deriv = (alt, vel) => {
+    const r = R_EARTH + Math.max(0, alt);
+    const g = MU_EARTH / (r * r);
+    const rho = RHO0 * Math.exp(-Math.max(0, alt) / H_SCALE);
+    const drag = (0.5 * rho * 1.15 * 1.0 * vel * Math.abs(vel)) / 1200; // mass 1200 kg
+    return { dh: vel, dv: thrustAcc - g - drag };
+  };
+  const k1 = deriv(h, v);
+  const k2 = deriv(h + 0.5*dt*k1.dh, v + 0.5*dt*k1.dv);
+  const k3 = deriv(h + 0.5*dt*k2.dh, v + 0.5*dt*k2.dv);
+  const k4 = deriv(h + dt*k3.dh, v + dt*k3.dv);
+  return {
+    h: h + (dt/6)*(k1.dh + 2*k2.dh + 2*k3.dh + k4.dh),
+    v: v + (dt/6)*(k1.dv + 2*k2.dv + 2*k3.dv + k4.dv)
+  };
+}
+
+const stepsEl = document.getElementById('powerSteps');
+const slider = document.getElementById('powerSlider');
+POWER_STEPS.forEach((s, i) => {
+  const b = document.createElement('button');
+  b.className = 'pstep' + (i === 13 ? ' pw' : ''); b.textContent = s.label;
+  b.onclick = () => { ndRamp = false; setPowerStep(i); }; stepsEl.appendChild(b);
+});
+function setPowerStep(i) {
+  stepIdx = Math.max(0, Math.min(13, i)); slider.value = stepIdx;
+  [...stepsEl.children].forEach((c, idx) => c.classList.toggle('active', idx === stepIdx));
+}
+setPowerStep(1);
+slider.oninput = e => { ndRamp = false; setPowerStep(parseInt(e.target.value, 10)); };
+document.getElementById('depthSlider').oninput = e => { d0 = Number(e.target.value); document.getElementById('tDepth').textContent = d0 + ' m'; };
+
+function startCannon(depth) {
+  mode = 'act4'; act3Group.visible = false; act4Group.visible = true; ndRamp = false;
+  d0 = depth; document.getElementById('depthSlider').value = depth; document.getElementById('tDepth').textContent = depth + ' m';
+  setPowerStep(13); tempK = 95000;
+  // Barrel efficiency grows nonlinearly with water tamping depth d0 (5 m -> ~7.5 km/s fails; 90 m -> ~15.8 km/s escapes even after Max-Q drag!)
+  const barrelEff = Math.min(1.0, Math.pow(d0 / 85, 0.52));
+  hM = 0; vMS = 5200 + barrelEff * 11600; maxQ = 0; launching = true; vHist.length = 0;
+  camera.position.set(22, 14, 34); controls.target.set(0, 4, 0);
+  audio.boom(2.0, 36, 1.6); audio.hiss(1.1, 2100, 0.4);
+}
+
+// 4 One-Click Scenarios
+document.getElementById('scBiomes').onclick = () => {
+  mode = 'act3'; act3Group.visible = true; act4Group.visible = false; launching = false; ndRamp = false;
+  setPowerStep(11); tempK = 48000;
+  bX = -82; bY = 18; bVx = 24; bVy = 0; trailCount = 0;
+  camera.position.set(0, 42, 95); controls.target.set(0, 8, 0);
+  document.getElementById('tMode').textContent = 'Akt III: Kontrast Biomów';
+};
+document.getElementById('scShallow').onclick = () => startCannon(5);
+document.getElementById('scCannon').onclick = () => startCannon(90);
+document.getElementById('scND').onclick = () => {
+  mode = 'act4'; act3Group.visible = false; act4Group.visible = true; launching = false; ndRamp = true;
+  hM = 0; vMS = 0; setPowerStep(1); tempK = 335;
+  camera.position.set(16, 4.5, 22); controls.target.set(0, 1, 0);
+  document.getElementById('tMode').textContent = 'Test Optyczny EV / Filtr ND';
+};
+document.getElementById('btnAudio').onclick = e => { const on = audio.toggle(); e.target.textContent = on ? '🔊 Audio' : '🔇 Audio'; e.target.classList.toggle('ok', on); };
+document.getElementById('btnReset').onclick = () => {
+  mode = 'act4'; act3Group.visible = false; act4Group.visible = true; launching = false; ndRamp = false;
+  hM = 0; vMS = 0; maxQ = 0; vHist.length = 0; setPowerStep(1); tempK = T_AMB;
+  camera.position.set(18, 12, 26); controls.target.set(0, 2, 0);
+};
+window.addEventListener('keydown', e => {
+  if (e.key === 'ArrowRight') setPowerStep(stepIdx + 1);
+  if (e.key === 'ArrowLeft') setPowerStep(stepIdx - 1);
+});
+window.addEventListener('resize', () => { camera.aspect = innerWidth/innerHeight; camera.updateProjectionMatrix(); renderer.setSize(innerWidth, innerHeight); });
+
+const rCtx = document.getElementById('rk4Chart').getContext('2d');
+function drawRK4() {
+  rCtx.clearRect(0, 0, 290, 105);
+  const escY = 98 - (11.186 / 18) * 86;
+  rCtx.strokeStyle = 'rgba(52,211,153,0.6)'; rCtx.setLineDash([4,4]);
+  rCtx.beginPath(); rCtx.moveTo(0, escY); rCtx.lineTo(290, escY); rCtx.stroke(); rCtx.setLineDash([]);
+  rCtx.fillStyle = '#34d399'; rCtx.font = '9.5px monospace'; rCtx.fillText('v_esc = 11.19 km/s', 6, escY - 4);
+  rCtx.strokeStyle = '#ff6b2b'; rCtx.lineWidth = 2; rCtx.beginPath();
+  vHist.forEach((kms, i) => {
+    const x = (i / Math.max(1, vHist.length - 1)) * 290;
+    const y = 98 - Math.min(1, Math.max(0, kms / 18)) * 86;
+    if (i === 0) rCtx.moveTo(x, y); else rCtx.lineTo(x, y);
+  });
+  rCtx.stroke();
+}
+
+let ndTimer = 0;
+const clock = new THREE.Clock();
+function animate() {
+  requestAnimationFrame(animate);
+  const rawDt = Math.min(clock.getDelta(), 0.05);
+  const P = POWER_STEPS[stepIdx].p;
+  tempK = stepThermodynamics(tempK, P, rawDt);
+
+  if (ndRamp) {
+    ndTimer += rawDt;
+    if (ndTimer > 0.75) { ndTimer = 0; if (stepIdx < 13) setPowerStep(stepIdx + 1); else ndRamp = false; }
+  }
+
+  // Physical Camera Exposure Value (EV) & ND Filter darkening midday sky
+  const ev = P > 1e4 ? 14 + Math.max(0, (Math.log10(P) - 4) * 1.25) : 14.0;
+  const ndFactor = Math.pow(2, Math.max(0, ev - 14));
+  const skyBright = Math.max(0.02, 1.0 / Math.pow(ndFactor, 0.32));
+  const altDark = Math.max(0, 1 - hM / 75000);
+  scene.background.setRGB(0.23 * skyBright * altDark, 0.51 * skyBright * altDark, 0.96 * skyBright * altDark);
+  stars.material.opacity = Math.min(1, Math.max(1 - altDark, 1 - skyBright));
+  document.getElementById('tEV').textContent = `EV ${ev.toFixed(1)} • ND ${ndFactor >= 1000 ? (ndFactor/1000).toFixed(0)+'k×' : Math.round(ndFactor)+'×'}`;
+
+  let vacuumFactor = 1.0;
+
+  if (mode === 'act3') {
+    timeScale = 1.0;
+    bVy -= 24 * rawDt;
+    bX += bVx * rawDt; bY += bVy * rawDt;
+    if (bX > 88) { bX = -85; trailCount = 0; }
+    const curBiome = biomeDefs.find(b => bX >= b.x0 && bX <= b.x1) || biomeDefs[1];
+    document.getElementById('tBiome').textContent = curBiome.name;
+    if (bY <= 1.2) {
+      bY = 1.2;
+      bVy = 12 + curBiome.eta * 26; // Ice leaps highest, rock lowest!
+      audio.boom(0.8 + curBiome.eta * 0.8, 52, 0.7);
+      // Glowing crater / steam mark
+      const mk = new THREE.Mesh(new THREE.CircleGeometry(2.8, 16), new THREE.MeshBasicMaterial({ color: curBiome.eta > 0.8 ? 0xe0f2fe : 0xff5500 }));
+      mk.rotation.x = -Math.PI/2; mk.position.set(bX, 0.08, 0); act3Group.add(mk);
+    }
+    boxMesh.position.set(bX, bY, 0);
+    const mach = Math.hypot(bVx, bVy) * 0.22;
+    bowShock.material.opacity = Math.min(0.75, Math.max(0, (mach - 1.5) * 0.12));
+    // Record Mach-colored trajectory
+    if (trailCount < MAX_TRAIL) {
+      trailPos[trailCount*3] = bX; trailPos[trailCount*3+1] = bY; trailPos[trailCount*3+2] = 0;
+      const mc = Math.min(1, mach / 8);
+      trailCol[trailCount*3] = 0.2 + mc * 0.8; trailCol[trailCount*3+1] = 0.8 - mc * 0.5; trailCol[trailCount*3+2] = 1.0 - mc * 0.8;
+      trailCount++;
+      trailGeo.setDrawRange(0, trailCount);
+      trailGeo.attributes.position.needsUpdate = true; trailGeo.attributes.color.needsUpdate = true;
+    }
+    hM = bY * 120; vMS = mach * 343;
+    document.getElementById('tAlt').textContent = (hM/1000).toFixed(1) + ' km';
+    document.getElementById('tVel').textContent = `${(vMS/1000).toFixed(2)} km/s (M ${mach.toFixed(1)})`;
+  } else {
+    document.getElementById('tBiome').textContent = 'Wielkie Jezioro Niedźwiedzie';
+    if (launching) {
+      // Automatic Bullet-Time (0.03x) during dense lower-atmosphere passage (< 12 km)
+      timeScale = hM < 12000 && vMS > 0 ? 0.03 : (hM < 45000 ? 0.25 : 2.5);
+      const simDt = rawDt * timeScale;
+      const next = rk4Step(hM, vMS, simDt, 0);
+      hM = next.h; vMS = next.v;
+      const rho = RHO0 * Math.exp(-Math.max(0, hM) / H_SCALE);
+      const qKpa = 0.5 * rho * vMS * vMS / 1000;
+      if (qKpa > maxQ) maxQ = qKpa;
+      if (hM <= 0 && vMS < 0) {
+        hM = 0; vMS = 0; launching = false; audio.boom(1.5, 45, 1.0);
+      }
+      const visY = Math.min(160, hM / 2200);
+      boxMesh.position.set(0, 0.6 + visY, 0);
+      steamJet.scale.set(1, Math.max(0.1, Math.min(28, visY)), 1);
+      steamJet.position.y = Math.min(28, visY) / 2;
+      steamJet.material.opacity = Math.max(0, 0.85 - visY / 35);
+      bowShock.material.opacity = hM < 55000 && vMS > 1500 ? Math.min(0.85, qKpa / 25000) : 0;
+
+      const rCur = R_EARTH + Math.max(0, hM);
+      const specEnergy = 0.5 * vMS * vMS - MU_EARTH / rCur; // J/kg
+      const escaped = specEnergy > 0;
+      const badge = document.getElementById('escapeStatus');
+      if (escaped) {
+        badge.textContent = 'PRĘDKOŚĆ UCIECZKI OSIĄGNIĘTA! 🚀';
+        badge.style.background = 'rgba(52,211,153,0.22)'; badge.style.color = '#a7f3d0';
+      } else {
+        badge.textContent = 'SUBORBITALNY (ε < 0) — SPADEK';
+        badge.style.background = 'rgba(251,191,36,0.2)'; badge.style.color = '#fde68a';
+      }
+      document.getElementById('tOrb').textContent = (specEnergy / 1e6).toFixed(1) + ' MJ/kg';
+      vHist.push(Math.abs(vMS) / 1000); if (vHist.length > 150) vHist.shift();
+      drawRK4();
+
+      camera.position.lerp(new THREE.Vector3(36 + visY * 1.1, 20 + visY * 0.9, 60 + visY * 1.3), 0.04);
+      controls.target.lerp(new THREE.Vector3(0, visY * 0.6, 0), 0.05);
+      vacuumFactor = Math.max(0, 1 - hM / 100000);
+    } else {
+      timeScale = 1.0; boxMesh.position.set(0, 0.6, 0); steamJet.material.opacity = 0; bowShock.material.opacity = 0;
+    }
+    const mach = Math.abs(vMS) / 343;
+    document.getElementById('tAlt').textContent = (hM/1000).toFixed(1) + ' km' + (hM > 100000 ? ' (KOSMOS)' : '');
+    document.getElementById('tVel').textContent = `${(vMS/1000).toFixed(2)} km/s (M ${mach.toFixed(1)})`;
+    document.getElementById('tQ').textContent = maxQ > 1000 ? (maxQ/1000).toFixed(1) + ' MPa' : maxQ.toFixed(0) + ' kPa';
+  }
+
+  document.getElementById('tTimeScale').textContent = timeScale.toFixed(2) + '×';
+  const bb = kelvinToRGB(tempK);
+  boxMat.color.setRGB(bb.r, bb.g, bb.b); boxMat.emissive.setRGB(bb.r, bb.g, bb.b); boxMat.emissiveIntensity = bb.glow;
+  audio.update(P, vacuumFactor);
+
+  controls.update();
+  renderer.render(scene, camera);
+}
+animate();
+</script>
+</body>
+</html>

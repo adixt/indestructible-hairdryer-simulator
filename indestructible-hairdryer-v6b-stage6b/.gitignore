@@ -1,0 +1,10 @@
+# OS & Editors
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
+
+# Optional local Node/Vite tooling for Stage 7+
+node_modules/
+dist/
+*.log
