@@ -1,26 +1,25 @@
-# 🔥 Niezniszczalna Suszarka 3D — Wersja 2 (Pokój, Ulica i Piaskownica 3D)
+# 🔥 Niezniszczalna Suszarka 3D — Wersja 3 (ScaleDirector — 4 Akty)
 
-Interaktywna, statyczna symulacja 3D w przeglądarce inspirowana rozdziałem **#35 (*Indestructible Hairdryer*)** z książki ***What If?*** Randalla Munroe — **Wersja 2 (Etap 2)** łącząca Akt I (pokój z meblami, drzwiami i kotem) z Aktem II (ulica, samochód, drzewa i domy) oraz interaktywną piaskownicą 3D.
+Interaktywna, statyczna symulacja 3D w przeglądarce inspirowana rozdziałem **#35 (*Indestructible Hairdryer*)** z książki ***What If?*** Randalla Munroe — **Wersja 3 (Etap 3)** wprowadzająca architekturę wieloskalową **ScaleDirector** łączącą wszystkie 4 akty eksperymentu: od pokoju aż po orbitę okołoziemską.
 
-## ✨ Co nowego w wersji 2 (Etap 2)
+## ✨ Co nowego w wersji 3 (Etap 3)
 
-- **Połączony Akt I (Pokój) i Akt II (Ulica):** niskopoligonowy pokój z biurkiem, krzesłem, regałem i wyłamywalnymi drzwiami wychodzącymi na chodnik, asfaltową ulicę, samochód, drzewa i sąsiednie domy.
-- **Kot z *What If?*:** podchodzi ogrzać się przy `1.875 kW` (~60°C), a od `18.75 kW` bezpiecznie ucieka na zewnątrz.
-- **Panel Piaskownicy 3D (fizyka obiektów):** rzucaj w pudełko:
-  - **💧 Balonem z wodą (`B`)** — od `187.5 MW` wywołuje eksplozję pary, roztrzaskuje drzwi i wyrzuca pudełko na ulicę;
-  - **🧱 Sztabką ołowiu (`327°C`), 🔩 stali (`1538°C`) i 🛡️ wolframu (`3422°C`)** — nagrzewają się radiacyjnie i topią w swoich realnych temperaturach;
-  - **📦 Drewnianą skrzynką**.
-- **Propagacja pożaru i eskalacja do `11 PW`:** meble, samochód, drzewa i budynki zwęglają się i rozżarzają od promieniowania cieplnego, pod pudełkiem rośnie jezioro lawy, a przy `11 PW` pudełko startuje w kosmos.
-- **Przełącznik kamer (`🏠 Pokój` / `🛣️ Ulica`)** oraz proceduralne audio (Web Audio API).
+- **ScaleDirector (4 płynnie przełączane skale / akty):**
+  - **AKT I: Pokój (`1:1 m`)** — start eksperymentu i wybuch balonu z wodą przenoszący akcję na ulicę.
+  - **AKT II: Ulica (`1:1 m`)** — rosnące jezioro lawy i prąd wznoszący przy `18.75 GW+` wynoszący pudełko w atmosferę.
+  - **AKT III: Atmosfera i Kontynent (`1:100 m`)** — proceduralny teren 3D (góry, tajga, Wielkie Jezioro Niedźwiedzie na północy), odbicia balistyczne z wypalanymi świecącymi kraterami, półsfery fal uderzeniowych (obłok Wilsona) oraz licznik dystansu do jeziora.
+  - **AKT IV: Wielkie Jezioro Niedźwiedzie i Kosmos (skala orbitalna)** — wyłączenie mocy (`0 W`) i zatopienie w jeziorze, przycisk bezpieczeństwa **`⚠️ ODBLOKUJ I ODPAL 11 PW — ARMATA PAROWA`**, start powyżej prędkości ucieczki (`>11.2 km/s`), widok orbitalny proceduralnej Ziemi 3D z atmosferą oraz stopniowe zanikanie dźwięku do całkowitej ciszy w próżni powyżej `100 km`.
+- **Pełna telemetria wieloskalowa:** aktywna skala, moc, temperatura, wysokość, prędkość, dystans do jeziora oraz gęstość atmosfery / tłumienie dźwięku.
+- **Proceduralne audio (Web Audio API)** reagujące na przejście w próżnię.
 
 ## ⌨️ Sterowanie
 
 | Klawisz / Akcja | Działanie |
 | :--- | :--- |
 | `←` / `→` | Zmiana stopnia mocy (`0 W` – `11 PW`) |
-| `B` | Rzut balonem z wodą w kierunku pudełka |
-| Przyciski Piaskownicy | Rzut ołowiem, stalą, wolframem lub drewnianą skrzynką |
-| `🏠 Pokój` / `🛣️ Ulica` | Szybkie przełączenie widoku kamery |
+| `AKT I` – `AKT IV` | Ręczne przełączanie skali w `ScaleDirector` |
+| Przycisk akcji (prawy górny róg) | Fabularne przejście do kolejnego aktu (`Balon` → `Prąd wznoszący` → `0 W Jezioro` → `11 PW`) |
+| `⚠️ ODBLOKUJ I ODPAL 11 PW` | Odpalenie finałowej armaty parowej w Akcie IV |
 | Mysz (przeciąganie / scroll) | Obrót i przybliżenie kamery (`OrbitControls`) |
 
 ## 🚀 Uruchomienie lokalne
@@ -43,7 +42,7 @@ Następnie otwórz w przeglądarce adres `http://localhost:8080`.
    ```bash
    git init
    git add .
-   git commit -m "feat: release v2 (Room, Street & 3D Sandbox)"
+   git commit -m "feat: release v3 (ScaleDirector — 4 Acts)"
    git branch -M main
    git remote add origin https://github.com/<TWOJ_LOGIN>/<NAZWA_REPO>.git
    git push -u origin main
