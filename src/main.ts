@@ -20,6 +20,7 @@ async function boot() {
     world.resize(el('viewport').clientWidth, el('viewport').clientHeight, quality.ratio)
   resize()
   new ResizeObserver(resize).observe(el('viewport'))
+  let elapsed = 0
   let epoch = -1,
     dirty = false
   let current = new Float32Array(T.Count)
@@ -27,6 +28,7 @@ async function boot() {
     () => {
       dirty = true
       if (epoch !== state.epoch) {
+        elapsed = 0
         world.field.reset()
         audio.queue.length = 0
         epoch = state.epoch
@@ -48,7 +50,6 @@ async function boot() {
   const transfer: Transferable[] = [tick.buffer.buffer]
   let busy = false,
     ready = false,
-    elapsed = 0,
     frames = 0,
     last = performance.now(),
     sample = last
@@ -84,8 +85,8 @@ async function boot() {
     if (!busy && (!ready || !state.paused || dirty)) {
       dirty = false
       busy = true
-      tick.dt = Math.min(0.1, elapsed)
-      elapsed = 0
+      tick.dt = state.paused ? 0 : Math.min(0.1, elapsed)
+      elapsed -= tick.dt
       transfer[0] = tick.buffer.buffer
       send(tick, transfer)
     }

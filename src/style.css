@@ -760,3 +760,17 @@ input[type='range']::-moz-range-thumb {
     width: 20px;
   }
 }
+
+#energy {
+  margin: 12px 0;
+  font-size: 13px;
+  line-height: 1.6;
+}
+#energy summary {
+  cursor: pointer;
+  color: var(--mint);
+}
+#budget {
+  white-space: pre-line;
+  font-variant-numeric: tabular-nums;
+}

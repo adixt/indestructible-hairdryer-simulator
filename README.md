@@ -2,6 +2,29 @@
 
 Interaktywny eksperyment inspirowany rozdziałem 35 książki *What If?* Randalla Munroe. Etap 7 łączy piaskownicę wersji 5, scenariusze 6A–6C i narzędzia Gold Edition w jednej aplikacji Vite + TypeScript. Interfejs jest po polsku.
 
+## Etap 8 — bilans cieplny
+
+[Plan rozwoju do v2.0](roadmap.md) opisuje wszystkie etapy i kryteria walidacji.
+W **Telemetrii** rozwiń **Bilans cieplny urządzenia i powietrza**. Zmień moc,
+otwórz drzwi, włącz zraszacz i porównaj straty. Pauza zatrzymuje zegar.
+Zmiana masy, reset lub wymuszenie temperatury początkowej przy starcie rozpoczynają
+nowy pomiar. Sama zmiana mocy zachowuje liczniki.
+
+Błąd [J] = dostarczona energia − zmiana energii rdzenia, obudowy i warstwy powietrza
+− promieniowanie na zewnątrz − wymiana powietrza − chłodzenie wodą. Liczymy go
+przed zaokrągleniem do bufora telemetrii. Energię mierzymy względem 293,15 K.
+Bilans nie obejmuje dynamiki Rapiera, gruntu GPU, przedmiotów ani energii lotu.
+
+Model skupiony używa niejawnego Eulera i bisekcji. Efektywna pojemność urządzenia
+to 65 kJ/K przy 1200 kg, skalowana liniowo z masą, w proporcji 20/80 między
+rdzeń i obudowę. Warstwa powietrza ma 1,2 kJ/K. Nadmuch odbiera bezpośrednio
+32% mocy do 900 kW. Te współczynniki, przewodność między węzłami i chłodzenie
+kontaktowe są przybliżeniami scenariuszy. Woda nie ma jeszcze własnego bilansu masy.
+Zegar workera zachowuje ułamki kroku. Po przerwie renderowania aplikacja przyjmuje
+maksymalnie 100 ms na klatkę. Przyspieszenie lotu zmienia wyłącznie czas balistyki.
+Testy powtarzalności dotyczą identycznego wejścia workera, bez asynchronicznych
+zmian terenu.
+
 ## Uruchomienie
 
 Użyj Node.js 24 i npm. W katalogu głównym repozytorium wykonaj
@@ -43,7 +66,7 @@ W **Piaskownicy** znajdziesz balon, lód, cztery metale, skrzynkę, kanister i g
 
 - `src/core` przechowuje stan, dobiera akt, liczy wymianę ciepła oraz obsługuje Web Audio. Opóźnienie zdarzeń zależy od odległości i temperatury powietrza. Powyżej 100 km dźwięk zanika.
 - `src/gpu` używa Three.js i TSL. Dwie wymieniane tekstury 256 × 256 przechowują temperaturę, dym, głębokość krateru i masę metalu. Przepływ jest modelem 2,5D z adwekcją w zadanym polu konwekcji. Co 100 ms asynchroniczny odczyt siatki 64 × 64 aktualizuje teren w Rapierze. Jakość zmienia rozdzielczość obrazu i limit cząstek od 8 tys. do 250 tys.
-- `src/workers` ładuje Rapier WASM w osobnym module. Worker przesyła transformacje brył w wymienianych buforach `Float32Array` po siedem liczb na obiekt. Krok lokalnej fizyki wynosi do 16 ms i maleje do 0,5 ms przy gwałtownych zdarzeniach. Start z jeziora włącza spowolnienie 0,03×.
+- `src/workers` ładuje Rapier WASM w osobnym module. Worker przesyła transformacje brył w wymienianych buforach `Float32Array` po siedem liczb na obiekt. Krok lokalnej fizyki wynosi 8 ms i maleje do 0,5 ms przy gwałtownych zdarzeniach. Start z jeziora włącza spowolnienie 0,03×.
 - `src/scenes` i `src/ui` odpowiadają za cztery sceny, efekty, sondę i HUD. Telemetria odświeża się co 100 ms niezależnie od renderowania.
 
 To model edukacyjny. Akty I i II współdzielą świat Rapiera. W akcie III integrator RK4 liczy ruch pionowy między odbiciami przy stałej prędkości poziomej 1500 m/s. Akt IV rozpoczyna nowy lot pionowy RK4 z prędkością zależną od zanurzenia, mocy i masy. Widok orbitalny kompresuje odległości. W modelu startu osłona parowa ogranicza efektywną powierzchnię oporu do 0,055 m² poniżej 40 km. Powierzchnia rośnie do 1 m² na wysokości 60 km. To założenie kalibracyjne pozwala odtworzyć dwa różne wyniki z prototypu 6C. FLIR i Schlieren są przybliżeniami wizualnymi. Do odczytów liczbowych służą sonda i telemetria.

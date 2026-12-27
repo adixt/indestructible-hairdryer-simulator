@@ -32,6 +32,7 @@ export class Flight {
   launch(v: number) {
     this.h = 0
     this.v = v
+    this.scale = v > 0 ? 0.03 : 1
     this.maxQ = pressure(0, v)
     this.flying = true
   }

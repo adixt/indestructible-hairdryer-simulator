@@ -50,6 +50,10 @@ async function exerciseSimulator() {
     assert.deepEqual(errors, [])
     return
   }
+  await click('#energy summary')
+  await waitFor(() => document.querySelector('#budget').textContent.includes('Błąd bilansu'))
+  assert.doesNotMatch(await page.innerText('#budget'), /NaN|Infinity/)
+  await click('#energy summary')
   await click('#options')
   // GitHub-hosted runners render in software. Exercise all scenes with fewer particles.
   const quality = ci ? 'Niska' : 'Wysoka'

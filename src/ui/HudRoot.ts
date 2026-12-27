@@ -300,7 +300,7 @@ export class Hud {
     }
     const rows: Record<string, string> = {}
     if (this.act <= 2) {
-      rows['Ciśnienie'] = b[T.Pressure].toFixed(1) + ' kPa'
+      rows['Ciśnienie'] = (b[T.Pressure] / 1000).toFixed(1) + ' kPa'
       rows['Tlen O₂'] = b[T.Oxygen].toFixed(1) + ' %'
       rows['Pod sufitem'] = (b[T.Ceiling] - 273.15).toFixed(1) + ' °C'
       rows['Okno'] = b[T.Window] ? 'Wybite' : 'Całe'
@@ -325,6 +325,16 @@ export class Hud {
       }
     }
     if (r > 0.5 && h < 100000) rows['Fotosfera'] = r.toFixed(1) + ' m'
+    const joules = (j: number) => j.toExponential(3).replace('.', ',') + ' J'
+    el('budget').textContent = [
+      'Rdzeń: ' + b[T.Core].toPrecision(5).replace('.', ',') + ' K',
+      'Dostarczono: ' + joules(b[T.InputJ]),
+      'Zmiana energii: ' + joules(b[T.StoredJ]),
+      'Promieniowanie: ' + joules(b[T.RadiatedJ]),
+      'Wymiana powietrza: ' + joules(b[T.VentilatedJ]),
+      'Chłodzenie wodą: ' + joules(b[T.WaterJ]),
+      'Błąd bilansu: ' + joules(b[T.ResidualJ]),
+    ].join('\n')
     rows['Ekspozycja'] = 'EV ' + ev.toFixed(1)
     rows['Filtr ND'] = Math.round(2 ** Math.max(0, ev - 14)) + '×'
     if (this.audio.queue.length && this.audio.queue[0].time - b[T.Time] > 0.05)
