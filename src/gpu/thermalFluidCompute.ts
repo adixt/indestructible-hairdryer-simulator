@@ -1,5 +1,16 @@
 import * as THREE from 'three/webgpu'
-import { float, vec2, vec3, vec4, mix, positionLocal, screenUV, texture, uniform, uv } from 'three/tsl'
+import {
+  float,
+  vec2,
+  vec3,
+  vec4,
+  mix,
+  positionLocal,
+  screenUV,
+  texture,
+  uniform,
+  uv,
+} from 'three/tsl'
 import { center, resolution as n, samples, span, state, steps } from '../core/state'
 import { T, capacity, deposits, firstItem, stride } from '../workers/protocol'
 
@@ -24,6 +35,7 @@ export class ThermalField {
   private local = uniform(1)
   private freeze = uniform(0)
   private co2 = uniform(0)
+  private wet = uniform(0)
   private flir = uniform(0)
   private pulses = new Float32Array(n * n)
   private metal = new THREE.DataTexture(this.pulses, n, n, THREE.RedFormat, THREE.FloatType)
@@ -32,6 +44,7 @@ export class ThermalField {
   private age = 0
   private clear = true
   readonly grid = new Float32Array(samples ** 2 * 4)
+  readonly albedo = texture(new THREE.Texture())
   readonly floor: THREE.Mesh
   constructor(
     private renderer: THREE.WebGPURenderer,
@@ -89,7 +102,11 @@ export class ThermalField {
       .add(burn)
       .sub(old.r.mul(0.25))
       .sub(this.cooling)
-    const temp = old.r.add(heat.mul(this.dt).div(latent)).sub(this.co2.mul(420)).clamp(0, 8700).mul(open)
+    const temp = old.r
+      .add(heat.mul(this.dt).div(latent))
+      .sub(this.co2.mul(420))
+      .clamp(0, 8700)
+      .mul(open)
     // Semi-Lagrangian advection with inward convection and a tangential eddy.
     const flow = vec2(delta.y.negate(), delta.x)
       .mul(0.2)
@@ -112,7 +129,9 @@ export class ThermalField {
           .lessThan(1.1)
           .select(0.83, old.b.lessThan(3.8).select(1, old.b.lessThan(4.55).select(1.42, 0.51))),
       )
-    const depth = old.b.add(temp.sub(1157).mul(0.0006).clamp(0, 1.4).mul(this.dt).mul(rate)).min(5.5)
+    const depth = old.b
+      .add(temp.sub(1157).mul(0.0006).clamp(0, 1.4).mul(this.dt).mul(rate))
+      .min(5.5)
     const pool = old.a
       .add(
         lap.a
@@ -121,9 +140,14 @@ export class ThermalField {
           .mul(float(1).sub(this.freeze.min(1))),
       )
       .add(texture(this.metal, screenUV).r)
-    ;(this.solve.material as THREE.NodeMaterial).fragmentNode = vec4(temp, smoke, depth, pool.max(0))
+    ;(this.solve.material as THREE.NodeMaterial).fragmentNode = vec4(
+      temp,
+      smoke,
+      depth,
+      pool.max(0),
+    )
     ;(this.reduce.material as THREE.NodeMaterial).fragmentNode = this.display.sample(screenUV)
-    const mat = new THREE.MeshBasicNodeMaterial()
+    const mat = new THREE.MeshStandardNodeMaterial()
     const coord = vec2(uv().x, uv().y.oneMinus())
     const sample = this.display.sample(coord)
     const world = coord.sub(0.5).mul(span).add(vec2(center, 0))
@@ -132,14 +156,35 @@ export class ThermalField {
     mat.maskNode = keep.and(this.cut.lessThan(0.5).or(world.y.lessThan(0)))
     mat.positionNode = positionLocal.add(vec3(0, 0, sample.b.negate().add(sample.a.min(0.18))))
     const glow = sample.r.sub(400).div(1300).clamp()
-    const baseColor = texture(base, coord).rgb.mul(sample.r.mul(0.001).clamp(0, 0.78).oneMinus())
+    this.albedo.value = base
+    const contact = world
+      .sub(this.source.xz)
+      .length()
+      .mul(1.05)
+      .clamp()
+      .oneMinus()
+      .mul(this.source.y.sub(0.5).abs().oneMinus().clamp())
+    const baseColor = this.albedo
+      .sample(coord)
+      .rgb.mul(contact.mul(0.82).oneMinus())
+      .mul(sample.r.mul(0.001).clamp(0, 0.78).oneMinus())
     const hot = mix(baseColor, vec3(3, glow.mul(0.75), 0.035), glow)
     const surface = mix(
       hot,
       mix(vec3(3, 0.8, 0.18), vec3(0.6, 0.75, 0.9), this.freeze.min(1)),
       sample.a.mul(10).clamp(),
     ).add(sample.g.mul(0.12))
-    mat.colorNode = mix(surface, vec3(sample.x.div(2600).add(0.002)), this.flir)
+    const wet = this.wet.mul(sample.r.div(95).oneMinus().clamp())
+    mat.roughnessNode = mix(float(0.58), float(0.15), wet.max(sample.a.mul(10).clamp()))
+    mat.metalnessNode = sample.a.mul(8).clamp(0, 0.82)
+    mat.emissiveNode = vec3(3, 0.52, 0.06).mul(
+      glow.add(sample.a.mul(8).clamp().mul(this.freeze.oneMinus())),
+    )
+    mat.colorNode = mix(
+      surface.mul(wet.mul(0.32).oneMinus()),
+      vec3(sample.x.div(2600).add(0.002)),
+      this.flir,
+    )
     mat.side = THREE.DoubleSide
     this.floor = new THREE.Mesh(new THREE.PlaneGeometry(span, span, n - 1, n - 1), mat)
     this.floor.rotation.x = -Math.PI / 2
@@ -179,6 +224,7 @@ export class ThermalField {
       r.clear()
       this.clear = false
     }
+    this.wet.value = +(state.rain || state.sprinkler || state.hydrant)
     this.flir.value = +state.flir
     this.dt.value = Math.min(0.05, dt)
     this.source.value.fromArray(b)
@@ -218,7 +264,13 @@ export class ThermalField {
   }
   private async read(epoch: number) {
     try {
-      const raw = await this.renderer.readRenderTargetPixelsAsync(this.small, 0, 0, samples, samples)
+      const raw = await this.renderer.readRenderTargetPixelsAsync(
+        this.small,
+        0,
+        0,
+        samples,
+        samples,
+      )
       if (epoch !== state.epoch) return
       const h = new Float32Array(samples ** 2)
       const gl = 'isWebGLBackend' in this.renderer.backend

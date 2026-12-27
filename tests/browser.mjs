@@ -50,6 +50,16 @@ async function exerciseSimulator() {
     assert.deepEqual(errors, [])
     return
   }
+  const graphicsErrors = []
+  page.on('console', (m) => {
+    if (/GL_INVALID|shader error|validation error/i.test(m.text())) graphicsErrors.push(m.text())
+  })
+  await click('#options')
+  await page.getByText('Wysoka', { exact: true }).click()
+  await waitFor(() => document.querySelector('#perf').textContent.includes('Wysoka'))
+  await page.keyboard.press('h')
+  await page.waitForFunction(() => document.body.classList.contains('cinema'))
+  await page.keyboard.press('Escape')
   await click('#energy summary')
   await waitFor(() => document.querySelector('#budget').textContent.includes('Błąd bilansu'))
   assert.doesNotMatch(await page.innerText('#budget'), /NaN|Infinity/)
@@ -110,6 +120,7 @@ async function exerciseSimulator() {
   await waitFor(() => document.querySelector('#running').textContent === 'Wycieczka')
   await click('#tool-tour')
   assert.equal(await page.evaluate(() => document.body.scrollWidth), 390)
+  assert.deepEqual(graphicsErrors, [])
   assert.deepEqual(errors, [])
 }
 try {

@@ -9,15 +9,19 @@ import { T, type Message, type Reply } from './workers/protocol'
 
 async function boot() {
   const renderer = await makeRenderer(el('scene') as HTMLCanvasElement)
-  const worker = new Worker(new URL('./workers/physics.worker.ts', import.meta.url), { type: 'module' })
+  const worker = new Worker(new URL('./workers/physics.worker.ts', import.meta.url), {
+    type: 'module',
+  })
   const audio = new AudioEngine(),
     quality = new Quality()
   const send = (data: Message, transfer: Transferable[] = []) => worker.postMessage(data, transfer)
   const world = new World(renderer, (heights) =>
     send({ type: 'terrain', heights, epoch: state.epoch }, [heights.buffer]),
   )
-  const resize = () =>
+  const resize = () => {
+    world.quality(quality.level)
     world.resize(el('viewport').clientWidth, el('viewport').clientHeight, quality.ratio)
+  }
   resize()
   new ResizeObserver(resize).observe(el('viewport'))
   let elapsed = 0

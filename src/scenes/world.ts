@@ -1,3 +1,5 @@
+import { emission } from '../core/incandescence'
+import { finish, scorchedPlaster } from './finishes'
 import * as T from 'three/webgpu'
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js'
 import { normalWorld, positionWorld, cameraPosition, time, vec3 } from 'three/tsl'
@@ -32,6 +34,10 @@ export class World {
   field: ThermalField
   optics: Optics
   particles = new Particles()
+  cracks = scorchedPlaster()
+  sun = new T.DirectionalLight(0xffdb9c, 4.2)
+  floorMap = groundMap()
+  highMap?: T.CanvasTexture
   sky = new T.Color()
   structures = parts.map(([x, y, z, w, h, d, c, , kind]) => {
     const m = block(this.scene, c, x, y, z, w, h, d)
@@ -47,7 +53,8 @@ export class World {
   cube = new T.BoxGeometry(0.4, 0.4, 0.4)
   objects = Array.from(
     { length: capacity },
-    () => new T.Mesh<T.BufferGeometry, T.MeshStandardMaterial>(this.cube, new T.MeshStandardMaterial()),
+    () =>
+      new T.Mesh<T.BufferGeometry, T.MeshStandardMaterial>(this.cube, new T.MeshStandardMaterial()),
   )
   plasma = new T.Mesh(new T.SphereGeometry(1, 48, 32), new T.MeshBasicNodeMaterial())
   wave = new T.Mesh(
@@ -82,12 +89,40 @@ export class World {
     this.controls.minDistance = 1.5
     this.controls.maxDistance = 630
     this.controls.addEventListener('start', () => (this.transition = 0))
-    this.field = new ThermalField(renderer, groundMap(), update)
+    this.field = new ThermalField(renderer, this.floorMap, update)
     this.optics = new Optics(renderer)
-    const sun = new T.DirectionalLight(0xffe6ce, 3.15)
-    sun.position.set(4, 9, 5)
-    const hemi = new T.HemisphereLight(0xf1faff, 0x8c828a, 1.9)
-    const grid = new T.GridHelper(80, 80, 0x2a4156, 0x1e3042)
+    const sun = this.sun
+    sun.position.set(-3, 6, -9)
+    sun.castShadow = true
+    sun.shadow.mapSize.set(1024, 1024)
+    Object.assign(sun.shadow.camera, { left: -5, right: 5, bottom: -5, top: 5, near: 0.1, far: 24 })
+    sun.shadow.camera.updateProjectionMatrix()
+    sun.shadow.normalBias = 0.012
+    sun.shadow.bias = -0.0002
+    sun.shadow.radius = 2
+    const plaster = finish(false)
+    for (const m of this.structures.slice(0, 7)) {
+      m.material.normalMap = plaster
+      m.material.roughnessMap = plaster
+      m.material.roughness = 1
+    }
+    const fill = new T.DirectionalLight(0xffebda, 1.12)
+    fill.position.set(4, 6, 5)
+    this.scene.add(fill)
+    const hemi = new T.HemisphereLight(0xd7e9ff, 0xb38a76, 1.32)
+    for (const root of [
+      this.room.decor,
+      this.room.door,
+      this.box.g,
+      ...this.structures,
+      ...this.objects,
+      this.street.group,
+    ])
+      root.traverse((m) => {
+        if (m instanceof T.Mesh && m !== this.room.view) m.castShadow = m.receiveShadow = true
+      })
+    this.field.floor.receiveShadow = true
+    const grid = new T.GridHelper(36, 36, 0x192939, 0x152637)
     grid.position.y = -0.37
     this.room.group.add(grid)
     this.scene.background = this.sky
@@ -126,7 +161,7 @@ export class World {
       this.eye.set(0, -1.3, 13)
       this.goal.set(0, -1.9, 0)
     } else if (act === 1) {
-      this.eye.set(6.6, 6.6, 10.4)
+      this.eye.set(5.65, 5.85, 9.55)
       this.goal.set(0, 1.22, 0)
     } else if (act === 2) {
       this.eye.set(14, 11, 18)
@@ -166,6 +201,8 @@ export class World {
     this.field.floor.visible = local
     this.room.decor.visible = !(b[M.Mask] & 127) && b[M.Crater] < 0.25
     this.room.glass.visible = !b[M.Window]
+    this.room.light.visible = this.room.decor.visible
+    this.room.view.visible = act === 1 && !b[M.Window]
     this.room.door.rotation.y = state.door ? 1.52 : 0
     this.room.door.visible = !(b[M.Mask] & 112)
     this.room.fire.visible = !!b[M.Flash]
@@ -181,6 +218,13 @@ export class World {
         local && !state.slice && (i < 10 || act === 2) && (kind !== 'roof' || !!(b[M.Mask] & 512))
       if (!m.visible) continue
       pose(m, b, i + 1)
+      if (i < 7) {
+        const damage = !state.stress && b[strength + i] < 0.7 ? this.cracks : null
+        if (m.material.map !== damage) {
+          m.material.map = damage
+          m.material.needsUpdate = true
+        }
+      }
       if (kind === 'lamp') m.rotation.z -= b[M.Lamp]
       if (state.stress) m.material.color.setHSL(b[strength + i] * 0.33, 0.82, 0.5)
       else m.material.color.setHex(parts[i][6])
@@ -214,18 +258,33 @@ export class World {
     }
     this.field.ingest(b)
   }
+  quality(level: number) {
+    this.field.albedo.value = level === 2 ? (this.highMap ??= groundMap(4096)) : this.floorMap
+    this.optics.level = level
+    this.room.glass.material.transmission = level === 0 ? 0 : 0.94
+    this.room.glass.material.opacity = level === 0 ? 0.12 : 1
+  }
   draw(dt: number, b: Float32Array, count: number) {
     const pos = this.box.g.position,
       k = b[M.Temp],
       p = steps[state.step].p
     const light =
-      Math.max(0.012, 2 ** (-Math.max(0, exposure(p) - 14) * 0.3)) * Math.max(0.01, 1 - b[M.H] / 75000)
+      Math.max(0.012, 2 ** (-Math.max(0, exposure(p) - 14) * 0.3)) *
+      Math.max(0.01, 1 - b[M.H] / 75000)
     if (this.act === 1) this.sky.setRGB(0.009, 0.018, 0.032).multiplyScalar(light)
     else this.sky.setRGB(0.21, 0.5, 0.92).multiplyScalar(light)
-    const glow = Math.min(5, Math.max(0, (k - 560) / 330))
-    this.box.shell.material.color.setHex(state.flir ? 0x080808 : 0xff6922)
-    this.box.shell.material.emissive.setRGB(glow, glow * 0.23, glow * 0.05)
-    this.box.lamp.intensity = 2.8 + glow * 7
+    const [red, green, blue] = emission(k)
+    const [r, g, bl] = emission(b[M.Core], 0.82)
+    if (p > 0) this.box.rotor.rotation.z += dt * 16
+    this.box.coil.material.emissive.setRGB(r, g, bl)
+    this.box.shell.material.color.setHex(state.flir ? 0x080808 : 0xeb5416)
+    this.box.shell.material.emissive.setRGB(red, green, blue)
+    this.box.lamp.color.setRGB(red + 0.2 * r, green + 0.2 * g, blue + 0.2 * bl)
+    this.box.lamp.intensity = 4
+    this.sun.intensity = this.act === 1 ? 4.6 : 2
+    this.renderer.toneMappingExposure = state.flir
+      ? 1
+      : 1.32 / (1 + 0.075 * Math.max(red, green, blue))
     const radius = photosphere(k, p, density(b[M.H]))
     this.plasma.visible = radius > 0.5 && b[M.H] < 100000
     this.plasma.position.copy(pos)
@@ -255,6 +314,7 @@ export class World {
     const shake = Math.sin(b[M.Time] * 75) * this.shake
     this.shake = Math.max(0, this.shake - dt)
     this.camera.position.y += shake
+    this.optics.room = this.act === 1 && this.room.decor.visible && !state.slice
     this.optics.render(this.scene, this.camera, pos, k, b[M.Time])
     this.camera.position.y -= shake
   }

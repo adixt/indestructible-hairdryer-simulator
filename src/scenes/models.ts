@@ -83,15 +83,59 @@ export function dryer() {
     block(trim, dark, x, 0, 0, 0.08, 1.012, 1.01, 0.028)
     for (const y of [-0.38, 0.38]) ball(trim, 0xbecac8, x, y, 0.51, 0.025)
   }
-  cylinder(trim, dark, 0, 0, 0.49, 0.332, 0.07).rotation.x = Math.PI / 2
-  for (let i = 0; i < 6; i++) {
-    const a = (i * Math.PI) / 3
-    ball(trim, 0x778490, 0.15 * Math.cos(a), 0.15 * Math.sin(a), 0.529, 0.139, 0.058, 0.014).rotation.z =
-      a + 0.5
+  shell.material.roughness = 0.29
+  shell.material.metalness = 0.22
+  const rotor = new T.Group()
+  g.add(rotor)
+  cylinder(trim, dark, 0, 0, 0.49, 0.354, 0.07).rotation.x = Math.PI / 2
+  for (let i = 0; i < 9; i++) {
+    const a = (2 * Math.PI * i) / 9
+    ball(
+      rotor,
+      0x93a7b3,
+      0.166 * Math.cos(a),
+      0.166 * Math.sin(a),
+      0.538,
+      0.135,
+      0.048,
+      0.009,
+    ).rotation.z = a + 0.61
   }
-  for (let i = 1; i <= 5; i++)
-    shape(trim, new T.TorusGeometry(0.062 * i, 0.009, 5, 32), dark, 0, 0, 0.548)
-  cylinder(trim, 0xff8126, 0, 0, 0.55, 0.084, 0.03).rotation.x = Math.PI / 2
+  bake(rotor)
+  const points = Array.from({ length: 641 }, (_, i) => {
+    const a = (i / 640) * Math.PI * 2,
+      r = 0.289 + 0.017 * Math.cos(48 * a)
+    return new T.Vector3(r * Math.cos(a), r * Math.sin(a), 0.555 + 0.009 * Math.sin(48 * a))
+  })
+  const coil = shape(
+    g,
+    new T.TubeGeometry(new T.CatmullRomCurve3(points, true), 640, 0.006, 5, true),
+    0xb26636,
+    0,
+    0,
+    0,
+  )
+  coil.material.metalness = 0.6
+  for (let i = 1; i <= 6; i++)
+    shape(trim, new T.TorusGeometry(0.056 * i, 0.006, 5, 64), 0x111c26, 0, 0, 0.575)
+  for (let i = 0; i < 4; i++)
+    block(trim, dark, 0, 0, 0.581, 0.678, 0.011, 0.014).rotation.z = (i * Math.PI) / 4
+  cylinder(trim, 0xe06b27, 0, 0, 0.58, 0.079, 0.03).rotation.x = Math.PI / 2
+  const rim = shape(g, new T.TorusGeometry(0.349, 0.019, 10, 64), 0xc9d2d7, 0, 0, 0.55)
+  rim.material.metalness = 0.78
+  rim.material.roughness = 0.24
+  for (const x of [-0.23, 0.23]) {
+    const wire = new T.CatmullRomCurve3([
+      new T.Vector3(x, 0.41, 0.49),
+      new T.Vector3(x * 0.88, 0.45, 0.52),
+      new T.Vector3(x * 0.6, 0.41, 0.507),
+      new T.Vector3(x * 0.39, 0.34, 0.496),
+    ])
+    shape(trim, new T.TubeGeometry(wire, 18, 0.012, 6, false), dark, 0, 0, 0)
+  }
+  block(trim, dark, 0.498, -0.323, 0, 0.021, 0.12, 0.43, 0.01)
+  for (let i = 0; i < 5; i++)
+    block(trim, 0xe8c684, 0.51, -0.323, 0.13 - i * 0.065, 0.01, 0.068, 0.025).rotation.x = 0.32
   for (let i = 0; i < 7; i++) block(trim, dark, 0.493, 0.26 - i * 0.08, 0, 0.02, 0.034, 0.54)
   block(trim, dark, 0, 0.575, 0, 0.49, 0.07, 0.115, 0.025)
   for (const x of [-0.21, 0.21]) block(trim, dark, x, 0.53, 0, 0.07, 0.11, 0.11)
@@ -100,13 +144,13 @@ export function dryer() {
   const lamp = new T.PointLight(0xff7621, 3, 4)
   lamp.position.set(0.66, 0.34, 0.6)
   g.add(lamp)
-  return { g, shell, lamp }
+  return { g, shell, lamp, rotor, coil }
 }
-export function groundMap() {
+export function groundMap(size = 2048) {
   const c = document.createElement('canvas')
-  c.width = c.height = 2048
+  c.width = c.height = size
   const ctx = c.getContext('2d')!
-  ctx.scale(2048 / 24, 2048 / 24)
+  ctx.scale(size / 24, size / 24)
   ctx.translate(8, 12)
   const rect = (color: string, x: number, z: number, w: number, d: number) => {
     ctx.fillStyle = color
@@ -117,22 +161,34 @@ export function groundMap() {
   for (let i = -12; i < 12; i += 2) rect('#eadcb5', 7.45, i, 0.1, 1)
   for (const x of [4, 10]) for (let i = -12; i < 12; i++) rect('#a5a299', x, i, 0.99, 0.99)
   rect('#755036', -3.1, -3.1, 6.2, 6.2)
-  const wood = ['#cd9062', '#dba16c', '#dca676', '#d8a16a', '#db995d']
-  for (let i = 0; i < 20; i++)
-    for (let j = 0; j < 4; j++) {
-      const z = -3 + i * 0.3,
-        x = -3 + j * 1.5
-      rect(wood[(i * 3 + j * 2 + i * j) % 5], x, z, 1.49, 0.288)
-      for (let k = 0; k < 6; k++)
-        rect('#80501b22', x + 0.08 * k, z + 0.036 * k + 0.03, 0.45 + 0.07 * k, 0.012)
+  let seed = 45
+  const rand = () => (seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 4294967296
+  ctx.save()
+  ctx.beginPath()
+  ctx.rect(-3, -3, 6, 6)
+  ctx.clip()
+  for (let i = 0; i < 28; i++)
+    for (let j = -1; j < 5; j++) {
+      const x = -3 + j * 1.35 + (i % 3) * 0.45,
+        z = -3 + i * 0.22
+      rect('hsl(' + (25 + rand() * 6) + ' 43% ' + (46 + rand() * 14) + '%)', x, z, 1.344, 0.214)
+      for (let k = 0; k < 32; k++) {
+        ctx.strokeStyle = rand() < 0.5 ? '#512c1c26' : '#ffeba825'
+        ctx.lineWidth = 0.004
+        ctx.beginPath()
+        const y = z + 0.21 * rand()
+        ctx.moveTo(x, y)
+        ctx.bezierCurveTo(x + 0.34, y + 0.04 * rand(), x + 0.79, y - 0.04 * rand(), x + 1.34, y)
+        ctx.stroke()
+      }
     }
+  ctx.restore()
   for (let i = 0; i < 60; i++) {
     const a = (i / 60) * 0.7
     rect('rgba(42,25,24,' + 0.03 * (1 - i / 60) + ')', -3, -3, 6, a)
     rect('rgba(42,25,24,' + 0.03 * (1 - i / 60) + ')', -3, -3, a, 6)
   }
   for (const [x, z, r] of [
-    [0, 0, 1.06],
     [-2.2, -1, 0.98],
     [-2.2, 0, 1],
     [1.9, -2.36, 1.3],

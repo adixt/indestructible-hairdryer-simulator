@@ -50,6 +50,10 @@ objęte wspólnym bilansem. Zgodność księgowania energii nie potwierdza kalib
 
 ## 9. Grafika i oświetlenie
 
+**Pierwsze wdrożenie** obejmuje model suszarki, wyposażenie pokoju, materiały
+proceduralne i efekty HDR. [Profile i sposób sprawdzenia](README.md#etap-9--grafika-i-oświetlenie).
+Dalsza ocena fotorealizmu wymaga porównania na docelowych GPU.
+
 Wymodelować suszarkę z wirnikiem, grzałką i przewodami oraz wyposażone mieszkanie.
 Wprowadzić PBR, tekstury 2K/4K, normalne, chropowatość, metaliczność, refrakcję
 szkła, mokre powierzchnie, sadzę, pęknięcia i stopiony metal. Dodać HDR, automatyczną
