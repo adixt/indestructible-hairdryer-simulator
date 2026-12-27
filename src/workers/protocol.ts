@@ -29,6 +29,13 @@ export enum T {
   Steam,
   Time,
   Crater,
+  Core,
+  InputJ,
+  StoredJ,
+  RadiatedJ,
+  VentilatedJ,
+  WaterJ,
+  ResidualJ,
   Count,
 }
 if (deposits + capacity > T.Temp) throw Error('Przepełnienie bufora fizyki')

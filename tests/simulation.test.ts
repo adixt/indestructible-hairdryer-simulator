@@ -1,3 +1,4 @@
+import { ThermalSystem } from '../src/core/thermalSystem'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import R from '@dimforge/rapier3d-compat'
@@ -6,7 +7,6 @@ import { actOf, exposure } from '../src/core/scaleDirector'
 import { Flight, muzzle, energy, pressure, drag, density } from '../src/workers/rk4Ballistics'
 import {
   ambient,
-  heat,
   photosphere,
   regime,
   boilingFlux,
@@ -29,9 +29,13 @@ test('14 stopni mocy, cztery akty i ekspozycja', () => {
     assert.ok(exposure(p) >= ev && exposure(p) <= 32)
     ev = exposure(p)
     for (const m of [100, 1200, 5000]) {
-      const k = heat(ambient, p, 0.05, m)
-      assert.ok(Number.isFinite(k) && k >= ambient)
-      assert.ok(heat(k, 0, 0.05, m) <= k)
+      const model = new ThermalSystem()
+      model.reset(m)
+      model.advance(0.05, p, 0, false)
+      const before = model.stored
+      assert.ok(Number.isFinite(model.shell) && model.shell >= ambient)
+      model.advance(0.05, 0, 0, false)
+      assert.ok(model.stored <= before + 1e-6)
     }
   }
   assert.equal(ev, 32)
@@ -155,4 +159,27 @@ test('odbicia RK4 od lodu, tajgi i skały wykorzystują różne współczynniki 
   assert.equal(impacts.size, 3)
   assert.ok(impacts.get(0)! > impacts.get(1)! && impacts.get(1)! > impacts.get(2)!)
   sim.world.free()
+})
+
+test('telemetria SI, pauza i bilans po zmianie mocy oraz masy', () => {
+  const sim = new Simulation(initial()),
+    out = new Float32Array(T.Count)
+  try {
+    sim.tick(0.016, out)
+    assert.equal(out[T.InputJ], 30)
+    assert.ok(Math.abs(out[T.Pressure] - 101300) < 1)
+    sim.configure({ ...initial(), paused: true })
+    sim.tick(0.1, out)
+    assert.equal(out[T.InputJ], 30)
+    sim.configure({ ...initial(), step: 2 })
+    sim.tick(0.016, out)
+    assert.equal(out[T.InputJ], 330)
+    assert.ok(Math.abs(out[T.ResidualJ]) < 0.001)
+    sim.configure({ ...initial(), mass: 100 })
+    sim.tick(0, out)
+    assert.equal(out[T.InputJ], 0)
+    assert.equal(out[T.StoredJ], 0)
+  } finally {
+    sim.world.free()
+  }
 })

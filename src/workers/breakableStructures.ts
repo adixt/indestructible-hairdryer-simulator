@@ -31,7 +31,7 @@ export class Structure {
       const target = ambient + Math.min(k - ambient, flux(power, d2) / 32)
       part.k += (target - part.k) * dt * 0.6
       part.strength = yieldStrength(part.k, part.critical)
-      if (part.strength <= 0.08 + Math.max(0, pressure - 101.3) / 120) {
+      if (part.strength <= 0.08 + Math.max(0, pressure - 101300) / 120000) {
         this.mask |= part.bit
         this.world.removeImpulseJoint(part.joint, true)
         part.body.setAngvel({ x: 0.18, y: 0.12, z: -0.24 }, true)

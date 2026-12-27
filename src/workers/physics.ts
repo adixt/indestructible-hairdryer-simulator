@@ -1,10 +1,21 @@
+import { ThermalSystem } from '../core/thermalSystem'
+import { SimulationClock } from '../core/simulationClock'
 import R from '@dimforge/rapier3d-compat'
 import { initial, items, steps, center, samples, span, type Settings } from '../core/state'
-import { ambient, boilingFlux, heat, flux, wind } from '../core/thermodynamics'
+import { ambient, boilingFlux, flux, wind } from '../core/thermodynamics'
 import { actOf } from '../core/scaleDirector'
 import { Structure } from './breakableStructures'
 import { Flight, ContinentalFlight, energy, muzzle } from './rk4Ballistics'
-import { T, EventBit as E, capacity, firstItem, stride, strength, kinds, deposits } from './protocol'
+import {
+  T,
+  EventBit as E,
+  capacity,
+  firstItem,
+  stride,
+  strength,
+  kinds,
+  deposits,
+} from './protocol'
 
 function write(out: Float32Array, slot: number, b: R.RigidBody) {
   const p = b.translation(),
@@ -27,17 +38,30 @@ export class Simulation {
   )
   shell = this.world.createCollider(R.ColliderDesc.cuboid(0.5, 0.5, 0.5).setMass(1200), this.box)
   structure = new Structure(this.world)
-  pane = this.world.createCollider(R.ColliderDesc.cuboid(1.3, 0.85, 0.05).setTranslation(-0.6, 1.85, -3))
-  door = this.world.createCollider(R.ColliderDesc.cuboid(0.06, 1.15, 0.6).setTranslation(-3, 1.15, 1.5))
+  pane = this.world.createCollider(
+    R.ColliderDesc.cuboid(1.3, 0.85, 0.05).setTranslation(-0.6, 1.85, -3),
+  )
+  door = this.world.createCollider(
+    R.ColliderDesc.cuboid(0.06, 1.15, 0.6).setTranslation(-3, 1.15, 1.5),
+  )
   terrain?: R.Collider
   heights: Float32Array = new Float32Array(samples ** 2)
   objects: Array<Item | undefined> = new Array(capacity)
   flight = new Flight()
   s = initial()
-  k = ambient
-  ceiling = ambient
+  readonly thermal = new ThermalSystem()
+  readonly clock = new SimulationClock()
+  get k() {
+    return this.thermal.shell
+  }
+  set k(value: number) {
+    this.thermal.reset(this.s.mass, value)
+  }
+  get ceiling() {
+    return this.thermal.air
+  }
   oxygen = 20.9
-  pressure = 101.3
+  pressure = 101300
   window = false
   flash = false
   erupted = false
@@ -69,6 +93,7 @@ export class Simulation {
   }
   configure(s: Settings) {
     const launch = actOf(this.s) !== 4 || this.s.scenario === 'nd'
+    if (s.mass !== this.s.mass) this.thermal.reset(s.mass)
     this.s = s
     this.shell.setMass(s.mass)
     this.box.wakeUp()
@@ -86,16 +111,16 @@ export class Simulation {
     this.deep = 0
     for (const y of h) this.deep = Math.max(this.deep, -y)
     this.terrain = this.world.createCollider(
-      R.ColliderDesc.heightfield(samples - 1, samples - 1, h, { x: span, y: 1, z: span }).setTranslation(
-        center,
-        0,
-        0,
-      ),
+      R.ColliderDesc.heightfield(samples - 1, samples - 1, h, {
+        x: span,
+        y: 1,
+        z: span,
+      }).setTranslation(center, 0, 0),
     )
   }
   spawn(kind: number, display = false) {
     if (kind < 0) {
-      this.k = Math.max(ambient, this.k - 220)
+      this.thermal.cool(220 * 52000)
       this.events |= E.Steam
       return
     }
@@ -126,18 +151,18 @@ export class Simulation {
       pos = this.box.translation(),
       v = this.box.linvel()
     const vent = this.window || s.door || !!(this.structure.mask & 127)
-    const target = ambient + Math.min(1400, p / 1800) * (vent ? 0.74 : 1)
-    this.ceiling += (target - this.ceiling) * dt * 0.65
     this.pressure +=
-      ((vent ? 101.3 : 101.3 * (1 + (0.25 * (this.ceiling - ambient)) / ambient)) - this.pressure) *
+      ((vent ? 101300 : 101300 * (1 + (0.25 * (this.ceiling - ambient)) / ambient)) -
+        this.pressure) *
       dt *
       3
     this.oxygen = Math.max(
       4,
       this.oxygen +
-        dt * ((vent ? (20.9 - this.oxygen) * 0.8 : 0) - (this.k > 600 ? (this.flash ? 3 : 1.4) : 0)),
+        dt *
+          ((vent ? (20.9 - this.oxygen) * 0.8 : 0) - (this.k > 600 ? (this.flash ? 3 : 1.4) : 0)),
     )
-    if (!this.window && (this.pressure > 138 || this.k > 980 || this.structure.mask & 15)) {
+    if (!this.window && (this.pressure > 138000 || this.k > 980 || this.structure.mask & 15)) {
       this.window = true
       this.pane.setEnabled(false)
       this.events |= E.Glass
@@ -197,7 +222,7 @@ export class Simulation {
       const info = items[o.kind]
       if (o.kind < 2 && this.shell.contactCollider(o.body.collider(0), 0.002)) {
         const heatTransfer = boilingFlux(this.k)
-        this.k = Math.max(ambient, this.k - (heatTransfer * info.kg) / 65000)
+        this.thermal.cool(heatTransfer * info.kg * 0.8)
         this.blast(E.Steam, Math.min(16, heatTransfer / 150000))
       } else if (o.kind === 7 && o.k > 593) this.blast(E.Bleve, 12)
       else if (info.melt && o.k > info.melt) {
@@ -216,17 +241,27 @@ export class Simulation {
       act = actOf(s),
       f = this.flight
     out.fill(0)
-    const water = (+s.sprinkler * 0.12 + +s.rain * 0.06 + +s.hydrant * 0.25) * boilingFlux(this.k)
-    this.k = heat(this.k, p, dt, s.mass, water)
-    this.time += dt
+    const wetArea = +s.sprinkler * 0.12 + +s.rain * 0.06 + +s.hydrant * 0.25
+    this.clock.advance(
+      s.paused ? 0 : dt,
+      () => act <= 2 && this.fine > 0,
+      (h) => {
+        const vent = act > 1 || this.window || s.door || !!(this.structure.mask & 127)
+        this.thermal.advance(h, p, wetArea, vent)
+        this.time += h
+        if (act <= 2) {
+          this.fine = Math.max(0, this.fine - h)
+          this.local(h, p, out)
+        } else if (act === 3) {
+          if (this.hops.tick(h, s.mass, p)) this.events |= E.Impact
+        } else {
+          const was = f.flying
+          f.tick(h, s.mass)
+          if (was && !f.flying) this.events |= E.Impact
+        }
+      },
+    )
     if (act <= 2) {
-      let left = dt
-      while (left > 0) {
-        const h = Math.min(left, this.fine > 0 ? 0.0005 : 0.016)
-        this.fine -= h
-        this.local(h, p, out)
-        left -= h
-      }
       write(out, 0, this.box)
       for (let i = 0; i < this.structure.pieces.length; i++) {
         const piece = this.structure.pieces[i]
@@ -241,14 +276,10 @@ export class Simulation {
         }
       }
     } else if (act === 3) {
-      if (this.hops.tick(dt, s.mass, p)) this.events |= E.Impact
       out[0] = this.hops.x
       out[1] = 1 + this.hops.vertical.h / 120
       out[6] = 1
     } else {
-      const was = f.flying
-      f.tick(dt, s.mass)
-      if (was && !f.flying) this.events |= E.Impact
       out[1] = 0.6 + Math.min(150, f.h / 2200)
       out[6] = 1
     }
@@ -269,9 +300,17 @@ export class Simulation {
     out[T.Scale] = act === 3 ? this.hops.scale : f.scale
     out[T.Energy] = energy(f.h, f.v)
     out[T.Biome] = this.hops.biome
-    out[T.Steam] = water
+    out[T.Steam] = this.thermal.waterPower
+    out[T.Core] = this.thermal.core
+    out[T.InputJ] = this.thermal.input
+    out[T.StoredJ] = this.thermal.change
+    out[T.RadiatedJ] = this.thermal.radiated
+    out[T.VentilatedJ] = this.thermal.ventilated
+    out[T.WaterJ] = this.thermal.water
+    out[T.ResidualJ] = this.thermal.residual
     out[T.Time] = this.time
     out[T.Crater] = this.deep
+    if (!out.every(Number.isFinite)) throw RangeError('Niestabilność fizyki')
     this.events = 0
   }
 }
