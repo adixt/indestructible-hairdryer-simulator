@@ -1,0 +1,49 @@
+import type { Settings } from '../core/state'
+import { parts } from '../core/parts'
+
+// Positions in metres followed by xyzw rotations. Slot 0 is always the box.
+export const stride = 7,
+  firstItem = parts.length + 1,
+  capacity = 24
+export const strength = (firstItem + capacity) * stride
+export const kinds = strength + parts.length
+export const deposits = kinds + capacity
+export enum T {
+  Temp = 512,
+  Ceiling,
+  Pressure,
+  Oxygen,
+  Window,
+  Flash,
+  Mask,
+  Car,
+  Lamp,
+  Blast,
+  Erup,
+  H,
+  V,
+  Q,
+  Scale,
+  Energy,
+  Biome,
+  Steam,
+  Time,
+  Crater,
+  Count,
+}
+if (deposits + capacity > T.Temp) throw Error('Przepełnienie bufora fizyki')
+export enum EventBit {
+  Shock = 1,
+  Glass = 2,
+  Fire = 4,
+  Bleve = 8,
+  Steam = 16,
+  Collapse = 32,
+  Impact = 64,
+}
+export type Message =
+  | { type: 'tick'; dt: number; buffer: Float32Array<ArrayBuffer> }
+  | { type: 'settings'; settings: Settings }
+  | { type: 'item'; kind: number }
+  | { type: 'terrain'; heights: Float32Array; epoch: number }
+export type Reply = { epoch: number; buffer: Float32Array<ArrayBuffer> }

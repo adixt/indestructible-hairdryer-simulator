@@ -1,0 +1,277 @@
+import R from '@dimforge/rapier3d-compat'
+import { initial, items, steps, center, samples, span, type Settings } from '../core/state'
+import { ambient, boilingFlux, heat, flux, wind } from '../core/thermodynamics'
+import { actOf } from '../core/scaleDirector'
+import { Structure } from './breakableStructures'
+import { Flight, ContinentalFlight, energy, muzzle } from './rk4Ballistics'
+import { T, EventBit as E, capacity, firstItem, stride, strength, kinds, deposits } from './protocol'
+
+function write(out: Float32Array, slot: number, b: R.RigidBody) {
+  const p = b.translation(),
+    r = b.rotation(),
+    i = slot * stride
+  out[i] = p.x
+  out[i + 1] = p.y
+  out[i + 2] = p.z
+  out[i + 3] = r.x
+  out[i + 4] = r.y
+  out[i + 5] = r.z
+  out[i + 6] = r.w
+}
+type Item = { body: R.RigidBody; kind: number; k: number }
+
+export class Simulation {
+  world = new R.World({ x: 0, y: -9.81, z: 0 })
+  box = this.world.createRigidBody(
+    R.RigidBodyDesc.dynamic().setTranslation(0, 0.52, 0).setCcdEnabled(true),
+  )
+  shell = this.world.createCollider(R.ColliderDesc.cuboid(0.5, 0.5, 0.5).setMass(1200), this.box)
+  structure = new Structure(this.world)
+  pane = this.world.createCollider(R.ColliderDesc.cuboid(1.3, 0.85, 0.05).setTranslation(-0.6, 1.85, -3))
+  door = this.world.createCollider(R.ColliderDesc.cuboid(0.06, 1.15, 0.6).setTranslation(-3, 1.15, 1.5))
+  terrain?: R.Collider
+  heights: Float32Array = new Float32Array(samples ** 2)
+  objects: Array<Item | undefined> = new Array(capacity)
+  flight = new Flight()
+  s = initial()
+  k = ambient
+  ceiling = ambient
+  oxygen = 20.9
+  pressure = 101.3
+  window = false
+  flash = false
+  erupted = false
+  car = ambient
+  lamp = 0
+  carStage = 0
+  events = 0
+  fine = 0
+  time = 0
+  deep = 0
+  hops = new ContinentalFlight()
+  constructor(s: Settings) {
+    this.setTerrain(this.heights)
+    const starts: Record<string, number> = {
+      haze: 338,
+      flash: 1500,
+      plasma: 16000,
+      thunder: 95000,
+      collapse: 1450,
+      leiden: 873,
+      metals: 2400,
+      china: 4200,
+      biomes: 48000,
+    }
+    this.k = starts[s.scenario] ?? ambient
+    this.configure(s)
+    if (s.scenario === 'metals') for (let i = 2; i <= 5; i++) this.spawn(i, true)
+    if (s.scenario === 'thunder') this.events |= E.Shock
+  }
+  configure(s: Settings) {
+    const launch = actOf(this.s) !== 4 || this.s.scenario === 'nd'
+    this.s = s
+    this.shell.setMass(s.mass)
+    this.box.wakeUp()
+    this.door.setEnabled(!s.door && !(this.structure.mask & 112))
+    if (actOf(s) === 4 && s.scenario !== 'nd' && launch) {
+      this.k = Math.max(this.k, 95000)
+      this.flight.launch(muzzle(s.depth, steps[s.step].p, s.mass, this.k))
+      this.events |= E.Shock
+    }
+    if (actOf(s) !== 4) this.flight = new Flight()
+  }
+  setTerrain(h: Float32Array) {
+    if (this.terrain) this.world.removeCollider(this.terrain, true)
+    this.heights = h
+    this.deep = 0
+    for (const y of h) this.deep = Math.max(this.deep, -y)
+    this.terrain = this.world.createCollider(
+      R.ColliderDesc.heightfield(samples - 1, samples - 1, h, { x: span, y: 1, z: span }).setTranslation(
+        center,
+        0,
+        0,
+      ),
+    )
+  }
+  spawn(kind: number, display = false) {
+    if (kind < 0) {
+      this.k = Math.max(ambient, this.k - 220)
+      this.events |= E.Steam
+      return
+    }
+    const i = this.objects.findIndex((o) => !o)
+    if (i < 0) return
+    const p = this.box.translation()
+    const body = this.world.createRigidBody(
+      R.RigidBodyDesc.dynamic()
+        .setCcdEnabled(true)
+        .setTranslation(
+          p.x + (display ? (kind - 3.5) * 0.8 : 2),
+          display ? 0.25 : p.y + 1,
+          p.z + (display ? 1.2 : 1.75),
+        ),
+    )
+    const shape = kind === 0 ? R.ColliderDesc.ball(0.26) : R.ColliderDesc.cuboid(0.2, 0.2, 0.2)
+    this.world.createCollider(shape.setMass(items[kind].kg).setRestitution(0.22), body)
+    if (!display) body.setLinvel({ x: -6, y: -1, z: -5.25 }, true)
+    this.objects[i] = { body, kind, k: ambient }
+  }
+  blast(event: number, speed: number) {
+    this.events |= event
+    this.fine = 0.06
+    this.box.applyImpulse({ x: speed * 90, y: speed * 1200, z: 0 }, true)
+  }
+  local(dt: number, p: number, out: Float32Array) {
+    const s = this.s,
+      pos = this.box.translation(),
+      v = this.box.linvel()
+    const vent = this.window || s.door || !!(this.structure.mask & 127)
+    const target = ambient + Math.min(1400, p / 1800) * (vent ? 0.74 : 1)
+    this.ceiling += (target - this.ceiling) * dt * 0.65
+    this.pressure +=
+      ((vent ? 101.3 : 101.3 * (1 + (0.25 * (this.ceiling - ambient)) / ambient)) - this.pressure) *
+      dt *
+      3
+    this.oxygen = Math.max(
+      4,
+      this.oxygen +
+        dt * ((vent ? (20.9 - this.oxygen) * 0.8 : 0) - (this.k > 600 ? (this.flash ? 3 : 1.4) : 0)),
+    )
+    if (!this.window && (this.pressure > 138 || this.k > 980 || this.structure.mask & 15)) {
+      this.window = true
+      this.pane.setEnabled(false)
+      this.events |= E.Glass
+    }
+    const flash =
+      this.ceiling > 833.15 &&
+      0.92 * 5.670374419e-8 * (this.ceiling ** 4 - ambient ** 4) > 20000 &&
+      this.oxygen > 10
+    if (flash && !this.flash) this.blast(E.Fire, 1)
+    this.flash = flash
+    const mask = this.structure.mask
+    this.structure.step(dt, p, this.k, pos, this.pressure)
+    if (mask !== this.structure.mask) {
+      this.events |= E.Collapse
+      if (this.structure.mask & 112) this.door.setEnabled(false)
+    }
+    const carHeat = flux(p, (pos.x - 7) ** 2 + (pos.z - 0.5) ** 2) / 140
+    this.car += (Math.min(this.k, ambient + carHeat) - this.car) * dt * 0.8
+    if (this.carStage === 0 && this.car > 458) {
+      this.carStage = 1
+      this.events |= E.Glass
+    }
+    if (this.carStage === 1 && this.car > 593) {
+      this.carStage = 2
+      this.blast(E.Bleve, 3)
+    }
+    if (flux(p, (pos.x - 6) ** 2 + (pos.z + 3) ** 2) > 630 * 110)
+      this.lamp = Math.min(1.1, this.lamp + dt * 0.28)
+    const ix = Math.round(((pos.x - center) / span + 0.5) * (samples - 1)),
+      iz = Math.round((pos.z / span + 0.5) * (samples - 1))
+    if (this.heights[ix * samples + iz] < -0.1 && this.k > 1450 && pos.y < 0.5) {
+      const submerged = Math.min(1, 0.5 - pos.y)
+      const lift = 2600 * 9.81 * submerged
+      this.box.applyImpulse(
+        { x: -v.x * s.mass * dt, y: (lift - v.y * s.mass * 2.4) * dt, z: -v.z * s.mass * dt },
+        true,
+      )
+    }
+    if (!this.erupted && s.mass > 2600 && pos.y <= -3.8 && this.k > 1600) {
+      this.erupted = true
+      this.blast(E.Steam, (21 * s.mass) / 1200)
+    }
+    if (s.hydrant && this.k > 900 && pos.y < 4)
+      this.box.applyImpulse({ x: 1200 * dt, y: boilingFlux(this.k) * 0.011 * dt, z: 0 }, true)
+    if (s.step === 9 && pos.y < 0.55 && Math.abs(v.y) < 0.2) this.blast(E.Shock, 8)
+    for (let i = 0; i < capacity; i++) {
+      const o = this.objects[i]
+      if (!o) continue
+      const q = o.body.translation(),
+        dx = q.x - pos.x,
+        dz = q.z - pos.z,
+        r = Math.hypot(dx, dz) + 0.3,
+        d = Math.hypot(dx, q.y - pos.y, dz)
+      const force = wind(p, r) * dt * 2
+      o.body.applyImpulse({ x: (-dx / r) * force, y: force * 1.6, z: (-dz / r) * force }, true)
+      o.k += (Math.min(this.k, ambient + flux(p, d * d) / 42) - o.k) * dt * 0.85
+      const info = items[o.kind]
+      if (o.kind < 2 && this.shell.contactCollider(o.body.collider(0), 0.002)) {
+        const heatTransfer = boilingFlux(this.k)
+        this.k = Math.max(ambient, this.k - (heatTransfer * info.kg) / 65000)
+        this.blast(E.Steam, Math.min(16, heatTransfer / 150000))
+      } else if (o.kind === 7 && o.k > 593) this.blast(E.Bleve, 12)
+      else if (info.melt && o.k > info.melt) {
+        write(out, firstItem + i, o.body)
+        out[deposits + i] = info.kg
+      } else if (q.y > -12 && !(o.kind === 6 && o.k > 700)) continue
+      this.world.removeRigidBody(o.body)
+      this.objects[i] = undefined
+    }
+    this.world.timestep = dt
+    this.world.step()
+  }
+  tick(dt: number, out: Float32Array) {
+    const s = this.s,
+      p = steps[s.step].p,
+      act = actOf(s),
+      f = this.flight
+    out.fill(0)
+    const water = (+s.sprinkler * 0.12 + +s.rain * 0.06 + +s.hydrant * 0.25) * boilingFlux(this.k)
+    this.k = heat(this.k, p, dt, s.mass, water)
+    this.time += dt
+    if (act <= 2) {
+      let left = dt
+      while (left > 0) {
+        const h = Math.min(left, this.fine > 0 ? 0.0005 : 0.016)
+        this.fine -= h
+        this.local(h, p, out)
+        left -= h
+      }
+      write(out, 0, this.box)
+      for (let i = 0; i < this.structure.pieces.length; i++) {
+        const piece = this.structure.pieces[i]
+        write(out, i + 1, piece.body)
+        out[strength + i] = piece.strength
+      }
+      for (let i = 0; i < capacity; i++) {
+        const o = this.objects[i]
+        if (o) {
+          write(out, firstItem + i, o.body)
+          out[kinds + i] = o.kind + 1
+        }
+      }
+    } else if (act === 3) {
+      if (this.hops.tick(dt, s.mass, p)) this.events |= E.Impact
+      out[0] = this.hops.x
+      out[1] = 1 + this.hops.vertical.h / 120
+      out[6] = 1
+    } else {
+      const was = f.flying
+      f.tick(dt, s.mass)
+      if (was && !f.flying) this.events |= E.Impact
+      out[1] = 0.6 + Math.min(150, f.h / 2200)
+      out[6] = 1
+    }
+    out[T.Temp] = this.k
+    out[T.Ceiling] = this.ceiling
+    out[T.Pressure] = this.pressure
+    out[T.Oxygen] = this.oxygen
+    out[T.Window] = +this.window
+    out[T.Flash] = +this.flash
+    out[T.Mask] = this.structure.mask
+    out[T.Car] = this.carStage
+    out[T.Lamp] = this.lamp
+    out[T.Blast] = this.events
+    out[T.Erup] = +this.erupted
+    out[T.H] = act === 3 ? this.hops.vertical.h : f.h
+    out[T.V] = act === 3 ? this.hops.speed : f.v
+    out[T.Q] = f.maxQ
+    out[T.Scale] = act === 3 ? this.hops.scale : f.scale
+    out[T.Energy] = energy(f.h, f.v)
+    out[T.Biome] = this.hops.biome
+    out[T.Steam] = water
+    out[T.Time] = this.time
+    out[T.Crater] = this.deep
+    this.events = 0
+  }
+}

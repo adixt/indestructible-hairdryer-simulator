@@ -1,57 +1,78 @@
-# 🔥 Niezniszczalna Suszarka 3D — Wersja 5 (Termodynamika 32×32, Wyporność & Sonda Fizyczna)
+# Niezniszczalna suszarka 3D · v1.0.0
 
-Interaktywna, statyczna symulacja 3D w przeglądarce inspirowana rozdziałem **#35 (*Indestructible Hairdryer*)** z książki ***What If?*** Randalla Munroe — **Wersja 5 (Etap 5)** skupiona na głębokim, dwukierunkowym sprzężeniu termodynamiki i fizyki z otoczeniem.
+Interaktywny eksperyment inspirowany rozdziałem 35 książki *What If?* Randalla Munroe. Etap 7 łączy piaskownicę wersji 5, scenariusze 6A–6C i narzędzia Gold Edition w jednej aplikacji Vite + TypeScript. Interfejs jest po polsku.
 
-## ✨ Co nowego w wersji 5 (Etap 5)
+## Uruchomienie
 
-- **Siatka termiczna, fazowa i kraterowa 32×32 (2.5D):** każdy kafelek podłoża liczy promieniowanie z okluzją ścian pokoju, przewodzenie 2D ($\alpha\nabla^2 T$), egzotermiczne spalanie drewna, endotermiczne ciepło utajone oraz **fizycznie zapada się w krater lawy**, z którym kolidują wszystkie obiekty.
-- **Wyporność Archimedesa w magmie & Masa pudełka (`100–5000 kg`):** regulacja masy wpływa na odrzut przy eksplozjach, wysokość skoków oraz to, czy pudełko unosi się na ciekłej magmie ($\rho = 2600\text{ kg/m}^3$), czy w niej tonie.
-- **Termodynamika pokoju i środowisko:** model ciśnienia $P_{\text{room}}$ (gaz doskonały), zużycia tlenu $O_2$, pękające okno, zraszacz, deszcz oraz uliczny hydrant generujący ciągły odrzut pary.
-- **Sprzężona aerodynamika (`💨 Wektory` / klawisz `V`):** komin konwekcyjny i radialny napływ powietrza przy ziemi oddziałują realnym oporem na bryły sztywne.
-- **Materiałoznawstwo otoczenia:** samochód z pękającymi oponami (`185°C`) i wybuchem **BLEVE** (`320°C`), wyginająca się od temperatury stalowa latarnia (`>650°C`).
-- **Rozbudowana Piaskownica 3D (8 narzędzi):** balon z wodą (`B`), `🧊 Lód`, ołów, stal, wolfram, skrzynka, `⛽ Kanister BLEVE` oraz `🧯 Gaśnica CO₂` (chłodząca bezpośrednio siatkę termiczną).
-- **Interaktywna Sonda Fizyczna (`🔬 Sonda`):** inspektor raycastingowy pokazujący pod kursorem współrzędne, temperaturę siatki, fazę materii, strumień cieplny $q''$ i prędkość wiatru konwekcyjnego.
+Użyj Node.js 24 i npm. W katalogu głównym repozytorium wykonaj
 
-## ⌨️ Sterowanie
-
-| Klawisz / Akcja | Działanie |
-| :--- | :--- |
-| `←` / `→` | Zmiana stopnia mocy (`0 W` – `11 PW`) |
-| `B` | Rzut balonem z wodą w kierunku pudełka |
-| `V` | Pokaż / ukryj wektory 3D przepływu konwekcyjnego |
-| `🔬 Sonda` + ruch myszą | Odczyt lokalnych parametrów fizycznych siatki 32×32 |
-| Suwak masy (`100–5000 kg`) | Zmiana masy pudełka (test wyporności vs tonięcia w magmie) |
-| Przyciski środowiska & piaskownicy | Zraszacz, deszcz, hydrant oraz 8 rzucanych / aktywnych obiektów |
-| Mysz (przeciąganie / scroll) | Obrót i przybliżenie kamery (`OrbitControls`) |
-
-## 🚀 Uruchomienie lokalne
-
-Ze względu na użycie modułów ES (`<script type="module">` i `importmap`), uruchom prosty serwer statyczny w rozpakowanym folderze:
-
-```bash
-# Python 3
-python3 -m http.server 8080
-
-# lub Node.js
-npx serve .
+```sh
+npm ci
+npm run dev
 ```
 
-Następnie otwórz w przeglądarce adres `http://localhost:8080`.
+Otwórz adres podany przez Vite. WebGPU wymaga bezpiecznego kontekstu, np. localhost lub HTTPS. Gdy przeglądarka nie udostępnia WebGPU, Three.js wybiera WebGL2. Parametr `?webgl` wymusza ten drugi tryb. Aktywny silnik, FPS i jakość widać pod wykresem.
 
-## 🌐 Wdrożenie na GitHub Pages
+## Pierwszy eksperyment
 
-1. Utwórz nowe repozytorium na GitHubie i wypchnij zawartość paczki na gałąź `main`:
-   ```bash
-   git init
-   git add .
-   git commit -m "feat: release v5 (Thermodynamics 32x32, Buoyancy & Physics Probe)"
-   git branch -M main
-   git remote add origin https://github.com/<TWOJ_LOGIN>/<NAZWA_REPO>.git
-   git push -u origin main
-   ```
-2. W repozytorium wejdź w **Settings → Pages → Build and deployment** i ustaw **Source: `GitHub Actions`**.
-3. Workflow `.github/workflows/deploy-pages.yml` automatycznie opublikuje aplikację pod adresem `https://<TWOJ_LOGIN>.github.io/<NAZWA_REPO>/`.
+Wybierz **Wycieczkę**, żeby zobaczyć kolejne skale z opisami. Możesz też ustawić moc suwakiem lub kliknąć nazwę aktu.
 
-## 📄 Licencja
+| Akt | Zakres przy ręcznej zmianie mocy | Co obserwować |
+| --- | --- | --- |
+| I · Pokój | 0 W – 1,875 MW | Otwórz drzwi, włącz zraszacz i porównaj ciśnienie oraz temperaturę pod sufitem. |
+| II · Ulica | 18,75 MW – 187,5 GW | Obserwuj opony, BLEVE, latarnię i krater. W scenariuszu „Syndrom chiński” pudełko o masie 4500 kg dociera do warstwy wodonośnej. |
+| III · Kontynent | 1,875 TW – 187,5 TW | Porównaj skoki nad lodem, tajgą i skałą oraz kolor śladu zależny od liczby Macha. |
+| IV · Orbita | 11 PW | Porównaj strzały z głębokości 5 i 90 m. Obserwuj Max-Q, prędkość i znak energii właściwej po przekroczeniu 100 km. |
 
-Udostępniane na licencji **MIT** (zobacz plik `LICENSE`).
+**Scenariusze** zawierają 12 gotowych eksperymentów, każdy z własnym stanem początkowym. Aby wykonać własny strzał, ustaw masę (100–5000 kg) i zanurzenie (0–446 m), następnie wybierz **Start z ustawionej głębokości**. Zmiana głębokości podczas lotu wpływa na kolejny start. **Reset** przywraca pokój, 1,875 kW, 1200 kg i 90 m.
+
+W **Piaskownicy** znajdziesz balon, lód, cztery metale, skrzynkę, kanister i gaśnicę CO₂. W **Otoczeniu** sterujesz deszczem, drzwiami, zraszaczem i hydrantem. Sonda pokazuje odczyt pod kursorem. Na wąskim ekranie otwórz **Telemetrię**, żeby wybrać jeden z sześciu wykresów. Dźwięk włącza się przyciskiem głośnika. Głośność i jakość obrazu zmienisz w ustawieniach.
+
+| Skrót | Działanie |
+| --- | --- |
+| ← / → | Zmień moc o jeden z 14 stopni |
+| B | Rzuć balon z wodą |
+| V | Pokaż wektory wiatru |
+| S / T | Przełącz Schlieren / FLIR Ironbow |
+| N / X | Pokaż naprężenia / przekrój geologiczny |
+| H / Esc | Przełącz tryb kinowy / przywróć panel |
+| ? | Pokaż pomoc |
+| Przeciąganie, kółko lub gest dwoma palcami | Obróć kamerę lub zmień odległość |
+
+## Architektura i założenia
+
+- `src/core` przechowuje stan, dobiera akt, liczy wymianę ciepła oraz obsługuje Web Audio. Opóźnienie zdarzeń zależy od odległości i temperatury powietrza. Powyżej 100 km dźwięk zanika.
+- `src/gpu` używa Three.js i TSL. Dwie wymieniane tekstury 256 × 256 przechowują temperaturę, dym, głębokość krateru i masę metalu. Przepływ jest modelem 2,5D z adwekcją w zadanym polu konwekcji. Co 100 ms asynchroniczny odczyt siatki 64 × 64 aktualizuje teren w Rapierze. Jakość zmienia rozdzielczość obrazu i limit cząstek od 8 tys. do 250 tys.
+- `src/workers` ładuje Rapier WASM w osobnym module. Worker przesyła transformacje brył w wymienianych buforach `Float32Array` po siedem liczb na obiekt. Krok lokalnej fizyki wynosi do 16 ms i maleje do 0,5 ms przy gwałtownych zdarzeniach. Start z jeziora włącza spowolnienie 0,03×.
+- `src/scenes` i `src/ui` odpowiadają za cztery sceny, efekty, sondę i HUD. Telemetria odświeża się co 100 ms niezależnie od renderowania.
+
+To model edukacyjny. Akty I i II współdzielą świat Rapiera. W akcie III integrator RK4 liczy ruch pionowy między odbiciami przy stałej prędkości poziomej 1500 m/s. Akt IV rozpoczyna nowy lot pionowy RK4 z prędkością zależną od zanurzenia, mocy i masy. Widok orbitalny kompresuje odległości. W modelu startu osłona parowa ogranicza efektywną powierzchnię oporu do 0,055 m² poniżej 40 km. Powierzchnia rośnie do 1 m² na wysokości 60 km. To założenie kalibracyjne pozwala odtworzyć dwa różne wyniki z prototypu 6C. FLIR i Schlieren są przybliżeniami wizualnymi. Do odczytów liczbowych służą sonda i telemetria.
+
+## Testy i kompilacja
+
+```sh
+npm test
+npm run build
+npm run preview
+```
+
+Testy obejmują m.in. oba warianty lotu, złącza Rapiera, balon, topnienie metali i erupcję. Kompilacja sprawdza typy i budżet 400 000 bajtów gzip. Osobno raportuje moduł Rapiera z osadzonym WASM, pobierany przy inicjalizacji fizyki.
+
+Po kompilacji można uruchomić testy przeglądarkowe. Skrypt sam otwiera tymczasowy serwer podglądu.
+
+```sh
+npx playwright install chromium firefox webkit
+npm run test:browser
+WEBGL=1 npm run test:browser
+WEBGPU=1 npm run test:browser
+BROWSER=firefox HEADED=1 npm run test:browser
+BROWSER=webkit npm run test:browser
+```
+
+Wariant `WEBGPU=1` wymaga sprzętu i konfiguracji przeglądarki z dostępnym WebGPU. Wykryje przełączenie na WebGL2. Test sprawdza m.in. przepływ danych GPU → Rapier, przejścia między aktami, prędkość ucieczki i obsługę panelu przy szerokości 390 px. Pomiar na fizycznym telefonie i w Safari wymaga osobnej weryfikacji. Wydajność zależy od sprzętu i akceleracji graficznej.
+
+## GitHub Pages
+
+W ustawieniach Pages repozytorium wybierz źródło **GitHub Actions**. Workflow [deploy-pages.yml](.github/workflows/deploy-pages.yml) uruchamia testy i kompilację po wypchnięciu zmian do `main` lub na żądanie. Publikuje wyłącznie `dist/`. Względne ścieżki Vite obsługują adres z nazwą repozytorium.
+
+Licencja [MIT](LICENSE).

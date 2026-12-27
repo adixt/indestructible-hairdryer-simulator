@@ -1,0 +1,237 @@
+import * as THREE from 'three/webgpu'
+import { float, vec2, vec3, vec4, mix, positionLocal, screenUV, texture, uniform, uv } from 'three/tsl'
+import { center, resolution as n, samples, span, state, steps } from '../core/state'
+import { T, capacity, deposits, firstItem, stride } from '../workers/protocol'
+
+function target(size: number) {
+  return new THREE.RenderTarget(size, size, { type: THREE.HalfFloatType, depthBuffer: false })
+}
+export class ThermalField {
+  private front = target(n)
+  private back = target(n)
+  private small = target(samples)
+  private prev = texture(this.front.texture, screenUV)
+  private display = texture(this.front.texture)
+  private solve = new THREE.QuadMesh(new THREE.NodeMaterial())
+  private reduce = new THREE.QuadMesh(new THREE.NodeMaterial())
+  private dt = uniform(0)
+  private source = uniform(new THREE.Vector3())
+  private power = uniform(0)
+  private walls = uniform(new THREE.Vector4())
+  private cooling = uniform(0)
+  private oxygen = uniform(21)
+  private cut = uniform(0)
+  private local = uniform(1)
+  private freeze = uniform(0)
+  private co2 = uniform(0)
+  private flir = uniform(0)
+  private pulses = new Float32Array(n * n)
+  private metal = new THREE.DataTexture(this.pulses, n, n, THREE.RedFormat, THREE.FloatType)
+  private dirty = false
+  private pending = false
+  private age = 0
+  private clear = true
+  readonly grid = new Float32Array(samples ** 2 * 4)
+  readonly floor: THREE.Mesh
+  constructor(
+    private renderer: THREE.WebGPURenderer,
+    base: THREE.Texture,
+    private update: (h: Float32Array) => void,
+  ) {
+    this.metal.needsUpdate = true
+    // RGBA = excess temperature (K), transported smoke, depth (m), metal (kg).
+    const p = screenUV.sub(0.5).mul(span).add(vec2(center, 0))
+    const [door, window, side, back] = [this.walls.x, this.walls.y, this.walls.z, this.walls.w]
+    const maskX = p.x
+      .add(3)
+      .abs()
+      .lessThan(0.11)
+      .and(p.y.abs().lessThan(3))
+      .select(side.mul(p.y.sub(1.5).abs().lessThan(0.6).select(door, 1)), 0)
+    const maskZ = p.y
+      .add(3)
+      .abs()
+      .lessThan(0.11)
+      .and(p.x.abs().lessThan(3))
+      .select(back.mul(p.x.add(0.6).abs().lessThan(1.3).select(window, 1)), 0)
+    const open = float(1).sub(maskX.max(maskZ))
+    const delta = p.sub(this.source.xz)
+    const r = delta.length().max(0.15)
+    const q = this.power
+      .div(
+        r
+          .mul(r)
+          .add(this.source.y.mul(this.source.y).max(0.25))
+          .mul(4 * Math.PI),
+      )
+      .min(5e6)
+    const old = this.prev
+    const lap = old
+      .sample(screenUV.add(vec2(1 / n, 0)))
+      .add(old.sample(screenUV.sub(vec2(1 / n, 0))))
+      .add(old.sample(screenUV.add(vec2(0, 1 / n))))
+      .add(old.sample(screenUV.sub(vec2(0, 1 / n))))
+      .sub(old.mul(4))
+    const burn = old.r
+      .greaterThan(287)
+      .and(old.r.lessThan(657))
+      .and(this.oxygen.greaterThan(10))
+      .select(140, 0)
+    const latent = old.r.greaterThan(1107).and(old.r.lessThan(1257)).select(4.5, 1)
+    const occlusion = p.x
+      .lessThan(-3)
+      .select(side.mul(door), 0)
+      .max(p.y.lessThan(-3).select(back.mul(window), 0))
+    const heat = q
+      .mul(0.0045)
+      .mul(float(1).sub(occlusion.mul(0.85)))
+      .add(lap.r.mul(2))
+      .add(burn)
+      .sub(old.r.mul(0.25))
+      .sub(this.cooling)
+    const temp = old.r.add(heat.mul(this.dt).div(latent)).sub(this.co2.mul(420)).clamp(0, 8700).mul(open)
+    // Semi-Lagrangian advection with inward convection and a tangential eddy.
+    const flow = vec2(delta.y.negate(), delta.x)
+      .mul(0.2)
+      .sub(delta)
+      .div(r)
+      .mul(temp.add(1).log().mul(0.22))
+    const smoke = old
+      .sample(screenUV.sub(flow.mul(this.dt).div(span)))
+      .g.add(lap.g.mul(this.dt))
+      .add(temp.mul(0.0004).mul(this.dt))
+      .mul(float(1).sub(this.dt.mul(0.55)))
+      .clamp(0, 1)
+      .mul(open)
+    // Layer boundaries and latent heat change the excavation rate.
+    const rate = old.b
+      .lessThan(0.22)
+      .select(
+        1.25,
+        old.b
+          .lessThan(1.1)
+          .select(0.83, old.b.lessThan(3.8).select(1, old.b.lessThan(4.55).select(1.42, 0.51))),
+      )
+    const depth = old.b.add(temp.sub(1157).mul(0.0006).clamp(0, 1.4).mul(this.dt).mul(rate)).min(5.5)
+    const pool = old.a
+      .add(
+        lap.a
+          .mul(this.dt)
+          .mul(4)
+          .mul(float(1).sub(this.freeze.min(1))),
+      )
+      .add(texture(this.metal, screenUV).r)
+    ;(this.solve.material as THREE.NodeMaterial).fragmentNode = vec4(temp, smoke, depth, pool.max(0))
+    ;(this.reduce.material as THREE.NodeMaterial).fragmentNode = this.display.sample(screenUV)
+    const mat = new THREE.MeshBasicNodeMaterial()
+    const coord = vec2(uv().x, uv().y.oneMinus())
+    const sample = this.display.sample(coord)
+    const world = coord.sub(0.5).mul(span).add(vec2(center, 0))
+    const room = world.x.abs().max(world.y.abs()).lessThanEqual(3.05)
+    const keep = this.local.lessThan(0.5).or(room)
+    mat.maskNode = keep.and(this.cut.lessThan(0.5).or(world.y.lessThan(0)))
+    mat.positionNode = positionLocal.add(vec3(0, 0, sample.b.negate().add(sample.a.min(0.18))))
+    const glow = sample.r.sub(400).div(1300).clamp()
+    const baseColor = texture(base, coord).rgb.mul(sample.r.mul(0.001).clamp(0, 0.78).oneMinus())
+    const hot = mix(baseColor, vec3(3, glow.mul(0.75), 0.035), glow)
+    const surface = mix(
+      hot,
+      mix(vec3(3, 0.8, 0.18), vec3(0.6, 0.75, 0.9), this.freeze.min(1)),
+      sample.a.mul(10).clamp(),
+    ).add(sample.g.mul(0.12))
+    mat.colorNode = mix(surface, vec3(sample.x.div(2600).add(0.002)), this.flir)
+    mat.side = THREE.DoubleSide
+    this.floor = new THREE.Mesh(new THREE.PlaneGeometry(span, span, n - 1, n - 1), mat)
+    this.floor.rotation.x = -Math.PI / 2
+    this.floor.position.x = center
+  }
+  reset() {
+    this.clear = true
+    this.age = 0
+    this.co2.value = 0
+    this.freeze.value = 0
+    this.grid.fill(0)
+    this.pulses.fill(0)
+    this.metal.needsUpdate = true
+  }
+  cool() {
+    this.freeze.value = 1
+    this.co2.value = 1
+  }
+  ingest(frame: Float32Array) {
+    for (let i = 0; i < capacity; i++) {
+      const mass = frame[deposits + i]
+      if (!mass) continue
+      const j = (firstItem + i) * stride
+      const x = Math.floor(((frame[j] - center) / span + 0.5) * n),
+        z = Math.floor((frame[j + 2] / span + 0.5) * n)
+      if (x < 0 || x >= n || z < 0 || z >= n) continue
+      this.pulses[z * n + x] += mass
+      this.dirty = true
+      this.freeze.value = 0
+    }
+  }
+  step(dt: number, b: Float32Array, act: number) {
+    const r = this.renderer
+    if (this.clear) {
+      r.setRenderTarget(this.front)
+      r.setClearColor(0, 0)
+      r.clear()
+      this.clear = false
+    }
+    this.flir.value = +state.flir
+    this.dt.value = Math.min(0.05, dt)
+    this.source.value.fromArray(b)
+    this.power.value = steps[state.step].p
+    this.cooling.value = +state.rain * 110 + +state.hydrant * 360 + +state.sprinkler * 220
+    this.oxygen.value = b[T.Oxygen]
+    this.local.value = +(act === 1)
+    this.cut.value = +state.slice
+    this.walls.value.set(+!state.door, +!b[T.Window], +!(b[T.Mask] & 112), +!(b[T.Mask] & 15))
+    if (dt === 0 && !this.dirty && !this.co2.value) {
+      r.setRenderTarget(null)
+      return
+    }
+    this.prev.value = this.front.texture
+    if (this.dirty) this.metal.needsUpdate = true
+    r.setRenderTarget(this.back)
+    this.solve.render(r)
+    const tmp = this.front
+    this.front = this.back
+    this.back = tmp
+    this.display.value = this.front.texture
+    this.co2.value = 0
+    if (this.dirty) {
+      this.dirty = false
+      this.pulses.fill(0)
+      this.metal.needsUpdate = true
+    }
+    this.age += dt
+    if (!this.pending && this.age >= 0.1) {
+      this.age %= 0.1
+      this.pending = true
+      r.setRenderTarget(this.small)
+      this.reduce.render(r)
+      this.read(state.epoch)
+    }
+    r.setRenderTarget(null)
+  }
+  private async read(epoch: number) {
+    try {
+      const raw = await this.renderer.readRenderTargetPixelsAsync(this.small, 0, 0, samples, samples)
+      if (epoch !== state.epoch) return
+      const h = new Float32Array(samples ** 2)
+      const gl = 'isWebGLBackend' in this.renderer.backend
+      for (let z = 0; z < samples; z++)
+        for (let x = 0; x < samples; x++) {
+          const i = (z * samples + x) * 4,
+            j = ((gl ? samples - 1 - z : z) * samples + x) * 4
+          for (let c = 0; c < 4; c++) this.grid[i + c] = THREE.DataUtils.fromHalfFloat(raw[j + c])
+          h[x * samples + z] = -this.grid[i + 2]
+        }
+      this.update(h)
+    } finally {
+      this.pending = false
+    }
+  }
+}

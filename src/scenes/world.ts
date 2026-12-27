@@ -1,0 +1,261 @@
+import * as T from 'three/webgpu'
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js'
+import { normalWorld, positionWorld, cameraPosition, time, vec3 } from 'three/tsl'
+import { room } from './Act1RoomScene'
+import { street } from './Act2StreetScene'
+import { continent } from './Act3ContinentScene'
+import { orbit } from './Act4OrbitScene'
+import { dryer, block, groundMap } from './models'
+import { parts } from '../core/parts'
+import { items, state, steps } from '../core/state'
+import { actOf, exposure } from '../core/scaleDirector'
+import { wind, photosphere } from '../core/thermodynamics'
+import { density } from '../workers/rk4Ballistics'
+import { capacity, firstItem, stride, strength, kinds, T as M, EventBit } from '../workers/protocol'
+import { ThermalField } from '../gpu/thermalFluidCompute'
+import { Particles } from '../gpu/particleSystem'
+import { Optics } from '../gpu/postProcessing'
+
+function pose(m: T.Object3D, b: Float32Array, i: number) {
+  m.position.fromArray(b, i * stride)
+  m.quaternion.fromArray(b, i * stride + 3)
+}
+export class World {
+  scene = new T.Scene()
+  camera = new T.PerspectiveCamera(39, 1, 0.05, 1600)
+  controls: OrbitControls
+  room = room()
+  street = street()
+  continent = continent()
+  orbit = orbit()
+  box = dryer()
+  field: ThermalField
+  optics: Optics
+  particles = new Particles()
+  sky = new T.Color()
+  structures = parts.map(([x, y, z, w, h, d, c, , kind]) => {
+    const m = block(this.scene, c, x, y, z, w, h, d)
+    if (kind === 'roof') {
+      m.material.transparent = true
+      m.material.opacity = 0.32
+    }
+    if (kind === 'lamp' || kind === 'sign')
+      block(m, kind === 'lamp' ? 0xffdf83 : 0xef5034, 0, 0.5, 0, 8, 0.08, 2)
+    return m
+  })
+  sphere = new T.SphereGeometry(0.26, 16, 12)
+  cube = new T.BoxGeometry(0.4, 0.4, 0.4)
+  objects = Array.from(
+    { length: capacity },
+    () => new T.Mesh<T.BufferGeometry, T.MeshStandardMaterial>(this.cube, new T.MeshStandardMaterial()),
+  )
+  plasma = new T.Mesh(new T.SphereGeometry(1, 48, 32), new T.MeshBasicNodeMaterial())
+  wave = new T.Mesh(
+    new T.RingGeometry(0.94, 1, 64),
+    new T.MeshBasicMaterial({ color: 0xffddaa, transparent: true, side: T.DoubleSide }),
+  )
+  arrows = Array.from(
+    { length: 25 },
+    (_, i) =>
+      new T.ArrowHelper(
+        new T.Vector3(0, 1, 0),
+        new T.Vector3(((i % 5) - 2) * 1.12, 0.28, (Math.floor(i / 5) - 2) * 1.12),
+        1,
+        0x41ebed,
+      ),
+  )
+  dir = new T.Vector3()
+  goal = new T.Vector3()
+  eye = new T.Vector3()
+  act = 0
+  transition = 0
+  waveAge = 10
+  shake = 0
+  epoch = -1
+  cut = false
+  constructor(
+    public renderer: T.WebGPURenderer,
+    update: (h: Float32Array) => void,
+  ) {
+    this.controls = new OrbitControls(this.camera, renderer.domElement)
+    this.controls.enableDamping = true
+    this.controls.minDistance = 1.5
+    this.controls.maxDistance = 630
+    this.controls.addEventListener('start', () => (this.transition = 0))
+    this.field = new ThermalField(renderer, groundMap(), update)
+    this.optics = new Optics(renderer)
+    const sun = new T.DirectionalLight(0xffe6ce, 3.15)
+    sun.position.set(4, 9, 5)
+    const hemi = new T.HemisphereLight(0xf1faff, 0x8c828a, 1.9)
+    const grid = new T.GridHelper(80, 80, 0x2a4156, 0x1e3042)
+    grid.position.y = -0.37
+    this.room.group.add(grid)
+    this.scene.background = this.sky
+    this.scene.add(
+      sun,
+      hemi,
+      this.room.group,
+      this.street.group,
+      this.street.layers,
+      this.continent.group,
+      this.orbit.group,
+      this.box.g,
+      this.field.floor,
+      this.particles.mesh,
+      this.plasma,
+      this.wave,
+      ...this.arrows,
+      ...this.objects,
+    )
+    this.wave.rotation.x = -Math.PI / 2
+    const edge = normalWorld.dot(cameraPosition.sub(positionWorld).normalize()).abs()
+    const noise = positionWorld.y.mul(6).add(time.mul(4)).sin().mul(0.35)
+    this.plasma.material.colorNode = vec3(6, edge.mul(3).add(noise).add(0.9), edge.mul(3).add(0.16))
+  }
+  resize(w: number, h: number, ratio: number) {
+    this.renderer.setPixelRatio(ratio)
+    this.renderer.setSize(w, h, false)
+    this.camera.aspect = w / h
+    this.camera.updateProjectionMatrix()
+    this.optics.resize(Math.floor(w * ratio), Math.floor(h * ratio))
+    if (this.act) this.focus(this.act)
+  }
+  focus(act: number) {
+    const zoom = Math.max(1, 1.25 / this.camera.aspect)
+    if (state.slice) {
+      this.eye.set(0, -1.3, 13)
+      this.goal.set(0, -1.9, 0)
+    } else if (act === 1) {
+      this.eye.set(6.6, 6.6, 10.4)
+      this.goal.set(0, 1.22, 0)
+    } else if (act === 2) {
+      this.eye.set(14, 11, 18)
+      this.goal.set(3.2, 1.1, 0)
+    } else if (act === 3) {
+      this.eye.set(0, 58, 158)
+      this.goal.set(0, 10, 0)
+    } else {
+      this.eye.set(19, 13, 31)
+      this.goal.set(0, 2, 0)
+    }
+    this.eye.sub(this.goal).multiplyScalar(zoom).add(this.goal)
+    if (!this.act) {
+      this.camera.position.copy(this.eye)
+      this.controls.target.copy(this.goal)
+    }
+    this.act = act
+    this.cut = state.slice
+    this.epoch = state.epoch
+    this.transition = 0.88
+  }
+  receive(b: Float32Array) {
+    const act = actOf(state)
+    if (this.epoch !== state.epoch) {
+      this.waveAge = 10
+      this.shake = 0
+    }
+    if (this.act !== act || this.epoch !== state.epoch || this.cut !== state.slice) this.focus(act)
+    pose(this.box.g, b, 0)
+    const pos = this.box.g.position
+    const local = act <= 2
+    this.room.group.visible = local && !state.slice
+    this.street.group.visible = act === 2 && !state.slice
+    this.street.layers.visible = state.slice && local
+    this.continent.group.visible = act === 3
+    this.orbit.group.visible = act === 4
+    this.field.floor.visible = local
+    this.room.decor.visible = !(b[M.Mask] & 127) && b[M.Crater] < 0.25
+    this.room.glass.visible = !b[M.Window]
+    this.room.door.rotation.y = state.door ? 1.52 : 0
+    this.room.door.visible = !(b[M.Mask] & 112)
+    this.room.fire.visible = !!b[M.Flash]
+    this.room.fire.material.opacity = 0.46 + 0.14 * Math.sin(b[M.Time] * 12)
+    this.street.tires.visible = b[M.Car] === 0
+    this.street.car.rotation.z = b[M.Car] === 2 ? 0.55 : 0
+    this.street.car.position.y = b[M.Car] === 2 ? 0.35 : b[M.Car] ? -0.18 : 0
+    this.street.body.material.color.setHex(b[M.Car] === 2 ? 0x24252a : 0xc93c2b)
+    for (let i = 0; i < parts.length; i++) {
+      const m = this.structures[i],
+        kind = parts[i][8]
+      m.visible =
+        local && !state.slice && (i < 10 || act === 2) && (kind !== 'roof' || !!(b[M.Mask] & 512))
+      if (!m.visible) continue
+      pose(m, b, i + 1)
+      if (kind === 'lamp') m.rotation.z -= b[M.Lamp]
+      if (state.stress) m.material.color.setHSL(b[strength + i] * 0.33, 0.82, 0.5)
+      else m.material.color.setHex(parts[i][6])
+    }
+    for (let i = 0; i < capacity; i++) {
+      const m = this.objects[i],
+        kind = b[kinds + i] - 1
+      m.visible = local && kind >= 0
+      if (m.visible) {
+        pose(m, b, firstItem + i)
+        m.material.color.setHex(items[kind].color)
+        m.geometry = kind ? this.cube : this.sphere
+      }
+    }
+    const power = steps[state.step].p
+    for (const arrow of this.arrows) {
+      arrow.visible = local && state.vectors && power > 0
+      if (!arrow.visible) continue
+      this.dir.copy(pos).sub(arrow.position)
+      const r = this.dir.length()
+      this.dir.y = r < 1 ? 3 : 0.8
+      arrow.setDirection(this.dir.normalize())
+      arrow.setLength(Math.min(2, 0.25 + wind(power, r) * 0.14))
+    }
+    if (act === 3) this.continent.update(pos, b[M.V], !!(b[M.Blast] & EventBit.Impact))
+    if (act === 4) this.orbit.update(pos.y, b[M.H])
+    if (b[M.Blast] && (state.scenario !== 'thunder' || b[M.Blast] & EventBit.Shock)) {
+      this.waveAge = 0
+      this.wave.position.copy(pos)
+      this.wave.position.y = 0.12
+    }
+    this.field.ingest(b)
+  }
+  draw(dt: number, b: Float32Array, count: number) {
+    const pos = this.box.g.position,
+      k = b[M.Temp],
+      p = steps[state.step].p
+    const light =
+      Math.max(0.012, 2 ** (-Math.max(0, exposure(p) - 14) * 0.3)) * Math.max(0.01, 1 - b[M.H] / 75000)
+    if (this.act === 1) this.sky.setRGB(0.009, 0.018, 0.032).multiplyScalar(light)
+    else this.sky.setRGB(0.21, 0.5, 0.92).multiplyScalar(light)
+    const glow = Math.min(5, Math.max(0, (k - 560) / 330))
+    this.box.shell.material.color.setHex(state.flir ? 0x080808 : 0xff6922)
+    this.box.shell.material.emissive.setRGB(glow, glow * 0.23, glow * 0.05)
+    this.box.lamp.intensity = 2.8 + glow * 7
+    const radius = photosphere(k, p, density(b[M.H]))
+    this.plasma.visible = radius > 0.5 && b[M.H] < 100000
+    this.plasma.position.copy(pos)
+    this.plasma.scale.setScalar(Math.min(radius, this.act === 4 ? 1.8 : this.act === 3 ? 4 : 8))
+    this.particles.update(pos, k, b[M.Time], count, this.waveAge < 0.45)
+    this.particles.mesh.visible &&= this.act <= 2
+    const sonic = state.scenario === 'thunder'
+    this.waveAge += dt
+    const duration = sonic ? 5.83 : 1.6
+    this.wave.visible = this.waveAge < duration
+    this.wave.scale.setScalar((sonic ? 160 : 15) * (this.waveAge / duration) ** 0.4)
+    this.wave.material.opacity = 0.7 * Math.max(0, 1 - this.waveAge / duration)
+    if (this.act === 4 && pos.y > 2 && pos.y < 150.6) {
+      const d = pos.y
+      this.goal.y = d * 0.45
+      this.eye.set(19 + d * 0.9, 13 + d * 0.68, 31 + d * 1.6)
+      this.transition = 0.2
+    }
+    if (this.transition > 0) {
+      this.transition -= dt
+      const factor = 1 - Math.exp(-dt * 7)
+      this.camera.position.lerp(this.eye, factor)
+      this.controls.target.lerp(this.goal, factor)
+    }
+    this.controls.update()
+    if (this.act <= 2) this.field.step(dt, b, this.act)
+    const shake = Math.sin(b[M.Time] * 75) * this.shake
+    this.shake = Math.max(0, this.shake - dt)
+    this.camera.position.y += shake
+    this.optics.render(this.scene, this.camera, pos, k, b[M.Time])
+    this.camera.position.y -= shake
+  }
+}
