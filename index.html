@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-<title>Etap 1 (MVP) — Niezniszczalna Suszarka 3D | What If? #35</title>
+<title>Etap 2 (Pokój, Ulica & Sandbox) — Niezniszczalna Suszarka 3D</title>
 <script type="importmap">
 {
   "imports": {
@@ -50,7 +50,7 @@
   .small { font-size: 11px; color: var(--muted); }
   .cinematic-hint { position: fixed; bottom: 10px; right: 12px; z-index: 20; font-family: var(--mono); font-size: 11px; color: rgba(255,255,255,0.55); pointer-events: none; display: none; }
   .cinematic-hint.show { display: block; }
-  
+  .sandbox{position:absolute;left:12px;bottom:112px;display:flex;gap:6px;flex-wrap:wrap;max-width:560px;}
 </style>
 </head>
 <body>
@@ -58,29 +58,38 @@
 <div class="hud" id="hud">
   <div class="topbar">
     <div class="panel row">
-      <span class="badge">v1.0 • MVP (ETAP 1)</span>
-      <strong>Niezniszczalna Suszarka (1×1×1 m)</strong>
+      <span class="badge">v2.0 • ETAP 2 (POKÓJ + ULICA + SANDBOX)</span>
+      <strong>Akt I &amp; II + Fizyka Obiektów</strong>
     </div>
     <div class="panel row">
-      <button class="btn warn" id="btnBalloon">💧 Rzuć balonem z wodą (B)</button>
-      <button class="btn" id="btnAudio">🔇 Audio: OFF</button>
+      <button class="btn" id="btnCamRoom">🏠 Pokój</button>
+      <button class="btn" id="btnCamStreet">🛣️ Ulica</button>
+      <button class="btn" id="btnAudio">🔇 Audio</button>
       <button class="btn" id="btnReset">↺ Reset</button>
     </div>
   </div>
 
   <div class="panel telemetry">
-    <div class="kv"><span>Moc pokrętła</span><strong id="tPower">1.875 kW</strong></div>
+    <div class="kv"><span>Moc</span><strong id="tPower">1.875 kW</strong></div>
     <div class="kv"><span>Temperatura</span><strong id="tTemp">20 °C</strong></div>
-    <div class="kv"><span>Strumień q''</span><strong id="tFlux">312 W/m²</strong></div>
-    <div class="kv"><span>Ekwiwalent TNT</span><strong id="tTnt">—</strong></div>
-    <div class="kv"><span>Wysokość pudełka</span><strong id="tAlt">0.5 m</strong></div>
-    <div class="kv"><span>Ekspozycja (AgX)</span><strong id="tExp">1.00</strong></div>
+    <div class="kv"><span>Strefa pudełka</span><strong id="tZone">Akt I: Pokój</strong></div>
+    <div class="kv"><span>Status drzwi</span><strong id="tDoor">Zamknięte</strong></div>
+    <div class="kv"><span>Status kota</span><strong id="tCat">Podchodzi się ogrzać</strong></div>
+    <div class="kv"><span>Obiekty w grze</span><strong id="tObjs">0</strong></div>
   </div>
 
   <div class="panel story">
     <h4 id="sTitle">1.875 kW — Grzejnik</h4>
-    <div id="sDesc">Moc zwykłej suszarki. Temperatura obudowy stabilizuje się ok. 60°C — przyjemnie ciepły grzejnik.</div>
-    <div class="small" style="margin-top:8px;">Sterowanie: <code>←</code>/<code>→</code> zmiana mocy • mysz: obrót kamery • <code>B</code>: balon z wodą.</div>
+    <div id="sDesc">Kot chętnie grzeje się przy 1.875 kW, ale ucieka od 18.75 kW. Przy 187.5 MW rzuć balonem (B), by wybić drzwi na ulicę!</div>
+  </div>
+
+  <div class="panel sandbox">
+    <span class="small" style="width:100%;">🎯 Piaskownica 3D (rzut w pudełko):</span>
+    <button class="btn warn" data-spawn="balloon">💧 Balon z wodą (B)</button>
+    <button class="btn" data-spawn="lead">🧱 Ołów (327°C)</button>
+    <button class="btn" data-spawn="steel">🔩 Stal (1538°C)</button>
+    <button class="btn" data-spawn="tungsten">🛡️ Wolfram (3422°C)</button>
+    <button class="btn" data-spawn="crate">📦 Drewniana skrzynka</button>
   </div>
 
   <div class="panel dial-bar">
@@ -282,139 +291,143 @@ class ProceduralAudio {
 }
 
 const scene = new THREE.Scene();
-scene.background = new THREE.Color(0x0b101b);
-scene.fog = new THREE.FogExp2(0x0b101b, 0.018);
+scene.background = new THREE.Color(0x162238);
+scene.fog = new THREE.FogExp2(0x162238, 0.012);
 
-const camera = new THREE.PerspectiveCamera(55, innerWidth / innerHeight, 0.1, 1200);
-camera.position.set(5.5, 4.2, 6.5);
+const camera = new THREE.PerspectiveCamera(56, innerWidth / innerHeight, 0.1, 1200);
+camera.position.set(-4.5, 3.8, 6.2);
 
 const renderer = new THREE.WebGLRenderer({ antialias: true });
 renderer.setSize(innerWidth, innerHeight);
 renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
-renderer.toneMappingExposure = 1.0;
 document.body.appendChild(renderer.domElement);
 
 const controls = new OrbitControls(camera, renderer.domElement);
 controls.enableDamping = true;
-controls.target.set(0, 0.7, 0);
+controls.target.set(0, 1.0, 0);
 
-scene.add(new THREE.AmbientLight(0x6b7fa8, 0.55));
-const dirLight = new THREE.DirectionalLight(0xfff1dc, 1.1);
-dirLight.position.set(8, 14, 10);
-scene.add(dirLight);
+scene.add(new THREE.AmbientLight(0x889ec4, 0.65));
+const sun = new THREE.DirectionalLight(0xfff5e4, 1.25);
+sun.position.set(16, 24, 14);
+scene.add(sun);
 
-// Ground shader: wood -> char -> glowing lava -> plasma crater
-const floorGeo = new THREE.PlaneGeometry(60, 60, 120, 120);
-floorGeo.rotateX(-Math.PI / 2);
-const floorMat = new THREE.ShaderMaterial({
-  uniforms: {
-    uTime: { value: 0 },
-    uTemp: { value: 293.15 },
-    uMelt: { value: 0 },
-    uBoxPos: { value: new THREE.Vector3(0, 0.5, 0) }
-  },
-  vertexShader: `
-    uniform float uTime, uMelt;
-    uniform vec3 uBoxPos;
-    varying vec2 vUv;
-    varying float vDist;
-    void main() {
-      vUv = uv;
-      vec3 p = position;
-      float d = length(p.xz - uBoxPos.xz);
-      vDist = d;
-      float crater = exp(-d * d / max(1.5, 2.5 + uMelt * 18.0)) * uMelt * 1.4;
-      float wave = sin(d * 3.0 - uTime * 3.5) * 0.08 * uMelt * exp(-d * 0.25);
-      p.y -= crater - wave;
-      gl_Position = projectionMatrix * modelViewMatrix * vec4(p, 1.0);
-    }
-  `,
-  fragmentShader: `
-    uniform float uTime, uTemp, uMelt;
-    varying vec2 vUv;
-    varying float vDist;
-    void main() {
-      // Wood plank pattern
-      float plank = fract(vUv.x * 24.0);
-      float grain = sin(vUv.y * 120.0 + sin(vUv.x * 30.0) * 3.0) * 0.04;
-      vec3 wood = vec3(0.36, 0.23, 0.13) + grain - step(0.95, plank) * 0.08;
-      float heatZone = exp(-vDist * vDist / max(1.2, 2.2 + uMelt * 28.0));
-      float charAmt = clamp(heatZone * clamp((uTemp - 480.0) / 400.0, 0.0, 1.0) * 1.5, 0.0, 1.0);
-      vec3 charred = mix(wood, vec3(0.05, 0.04, 0.04), charAmt);
-      float lavaAmt = clamp(heatZone * uMelt * 1.6, 0.0, 1.0);
-      float pulse = 0.8 + 0.2 * sin(vDist * 4.0 - uTime * 4.0);
-      vec3 lava = mix(vec3(0.9, 0.15, 0.02), vec3(1.0, 0.85, 0.35), clamp(lavaAmt * pulse, 0.0, 1.0));
-      vec3 plasma = vec3(0.85, 0.95, 1.0) * (1.0 + uMelt * 2.0);
-      vec3 col = mix(charred, lava, smoothstep(0.15, 0.75, lavaAmt));
-      col = mix(col, plasma, smoothstep(0.75, 1.2, lavaAmt * clamp((uTemp - 6000.0)/8000.0, 0.0, 1.0)));
-      float fade = 1.0 - smoothstep(18.0, 30.0, vDist);
-      gl_FragColor = vec4(col * (0.4 + 0.6 * fade), 1.0);
-    }
-  `
-});
-scene.add(new THREE.Mesh(floorGeo, floorMat));
+// Ground: Room floor + sidewalk + asphalt street
+const ground = new THREE.Mesh(new THREE.PlaneGeometry(140, 140), new THREE.MeshStandardMaterial({ color: 0x263228, roughness: 0.95 }));
+ground.rotation.x = -Math.PI / 2; ground.position.y = -0.02;
+scene.add(ground);
 
-// Indestructible 1x1x1m Box
-const boxMat = new THREE.MeshStandardMaterial({ color: 0x333c4d, metalness: 0.75, roughness: 0.3, emissive: 0x000000, emissiveIntensity: 1 });
-const boxMesh = new THREE.Mesh(new THREE.BoxGeometry(1, 1, 1), boxMat);
-boxMesh.position.set(0, 0.5, 0);
-scene.add(boxMesh);
+const roomFloor = new THREE.Mesh(new THREE.BoxGeometry(6, 0.1, 6), new THREE.MeshStandardMaterial({ color: 0x7c5334, roughness: 0.8 }));
+roomFloor.position.set(0, 0, 0); scene.add(roomFloor);
 
-const glowSphere = new THREE.Mesh(
-  new THREE.SphereGeometry(0.9, 24, 24),
-  new THREE.MeshBasicMaterial({ color: 0xffaa44, transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false })
+const sidewalk = new THREE.Mesh(new THREE.BoxGeometry(5, 0.08, 60), new THREE.MeshStandardMaterial({ color: 0x7a828c, roughness: 0.9 }));
+sidewalk.position.set(5.5, 0, 0); scene.add(sidewalk);
+
+const road = new THREE.Mesh(new THREE.BoxGeometry(10, 0.04, 80), new THREE.MeshStandardMaterial({ color: 0x22262e, roughness: 0.85 }));
+road.position.set(13, -0.01, 0); scene.add(road);
+
+// Lava puddle under box
+const lavaMesh = new THREE.Mesh(
+  new THREE.CircleGeometry(1.5, 40),
+  new THREE.MeshBasicMaterial({ color: 0xff4500, transparent: true, opacity: 0 })
 );
-boxMesh.add(glowSphere);
+lavaMesh.rotation.x = -Math.PI / 2; lavaMesh.position.y = 0.06;
+scene.add(lavaMesh);
 
-const boxLight = new THREE.PointLight(0xff8844, 0, 50, 1.5);
+// Room walls (open front/top for visibility) + breakable door on +X wall (x=3)
+const wallMat = new THREE.MeshStandardMaterial({ color: 0xd5cfc4, roughness: 0.85 });
+const backWall = new THREE.Mesh(new THREE.BoxGeometry(6.2, 3.2, 0.18), wallMat.clone());
+backWall.position.set(0, 1.6, -3); scene.add(backWall);
+const leftWall = new THREE.Mesh(new THREE.BoxGeometry(0.18, 3.2, 6.2), wallMat.clone());
+leftWall.position.set(-3, 1.6, 0); scene.add(leftWall);
+const rightWallL = new THREE.Mesh(new THREE.BoxGeometry(0.18, 3.2, 2.2), wallMat.clone());
+rightWallL.position.set(3, 1.6, -1.9); scene.add(rightWallL);
+const rightWallR = new THREE.Mesh(new THREE.BoxGeometry(0.18, 3.2, 2.2), wallMat.clone());
+rightWallR.position.set(3, 1.6, 1.9); scene.add(rightWallR);
+
+const door = new THREE.Mesh(new THREE.BoxGeometry(0.14, 2.3, 1.4), new THREE.MeshStandardMaterial({ color: 0x5c3a21 }));
+door.position.set(3, 1.15, 0); scene.add(door);
+let doorBroken = false, doorVel = new THREE.Vector3(), doorRotVel = new THREE.Vector3();
+
+// Burnable props (furniture, car, trees, neighbor houses)
+const burnables = [];
+function addProp(mesh, igniteT = 550) {
+  scene.add(mesh);
+  burnables.push({ mesh, origColor: mesh.material.color.clone(), burn: 0, igniteT });
+  return mesh;
+}
+// Desk & chair & bookshelf
+addProp(new THREE.Mesh(new THREE.BoxGeometry(1.4, 0.78, 0.7), new THREE.MeshStandardMaterial({ color: 0x8b5a2b })), 520).position.set(-1.8, 0.44, -2.1);
+addProp(new THREE.Mesh(new THREE.BoxGeometry(0.55, 0.9, 0.55), new THREE.MeshStandardMaterial({ color: 0x3b4d6b })), 500).position.set(-1.8, 0.48, -1.3);
+addProp(new THREE.Mesh(new THREE.BoxGeometry(0.5, 2.1, 1.3), new THREE.MeshStandardMaterial({ color: 0x6e4726 })), 540).position.set(-2.5, 1.1, 1.2);
+// Car on street
+const carGroup = new THREE.Group();
+const carBody = new THREE.Mesh(new THREE.BoxGeometry(2.1, 0.85, 4.4), new THREE.MeshStandardMaterial({ color: 0xc0392b, metalness: 0.5, roughness: 0.35 }));
+carBody.position.y = 0.7; carGroup.add(carBody);
+const carCabin = new THREE.Mesh(new THREE.BoxGeometry(1.8, 0.65, 2.1), new THREE.MeshStandardMaterial({ color: 0x922b21, metalness: 0.5, roughness: 0.35 }));
+carCabin.position.set(0, 1.35, -0.2); carGroup.add(carCabin);
+carGroup.position.set(11.5, 0, -2.5);
+scene.add(carGroup);
+burnables.push({ mesh: carBody, origColor: carBody.material.color.clone(), burn: 0, igniteT: 680, worldRef: carGroup });
+
+// Trees & neighbor houses
+for (let z of [-12, -6, 6, 12]) {
+  const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.3, 2.5, 8), new THREE.MeshStandardMaterial({ color: 0x5c3d28 }));
+  trunk.position.set(7.6, 1.25, z);
+  const crown = new THREE.Mesh(new THREE.ConeGeometry(1.4, 3.2, 8), new THREE.MeshStandardMaterial({ color: 0x2d6a4f }));
+  crown.position.set(7.6, 3.6, z);
+  addProp(trunk, 550); addProp(crown, 480);
+}
+for (let z of [-11, 2, 14]) {
+  const h = new THREE.Mesh(new THREE.BoxGeometry(7, 5.5, 8), new THREE.MeshStandardMaterial({ color: 0x5c677d }));
+  h.position.set(24, 2.75, z);
+  addProp(h, 900);
+}
+
+// The What If? Cat!
+const cat = new THREE.Group();
+const catBody = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.28, 0.22), new THREE.MeshStandardMaterial({ color: 0xf4a261 }));
+catBody.position.y = 0.2; cat.add(catBody);
+const catHead = new THREE.Mesh(new THREE.SphereGeometry(0.14, 12, 12), new THREE.MeshStandardMaterial({ color: 0xf4a261 }));
+catHead.position.set(0.24, 0.34, 0); cat.add(catHead);
+cat.position.set(-1.5, 0.05, 1.5);
+scene.add(cat);
+
+// Indestructible Box
+const boxMat = new THREE.MeshStandardMaterial({ color: 0x3b4456, metalness: 0.75, roughness: 0.25 });
+const boxMesh = new THREE.Mesh(new THREE.BoxGeometry(1, 1, 1), boxMat);
+boxMesh.position.set(0, 0.55, 0);
+scene.add(boxMesh);
+const boxLight = new THREE.PointLight(0xff8844, 0, 70, 1.4);
 boxMesh.add(boxLight);
 
-// Convection / steam particles
-const PCOUNT = 600;
-const pPos = new Float32Array(PCOUNT * 3);
-const pVel = new Float32Array(PCOUNT * 3);
-const pLife = new Float32Array(PCOUNT);
-for (let i = 0; i < PCOUNT; i++) {
-  pLife[i] = Math.random();
-  pPos[i*3] = (Math.random() - 0.5) * 1.4;
-  pPos[i*3+1] = Math.random() * 4;
-  pPos[i*3+2] = (Math.random() - 0.5) * 1.4;
-}
-const pGeo = new THREE.BufferGeometry();
-pGeo.setAttribute('position', new THREE.BufferAttribute(pPos, 3));
-const pMat = new THREE.PointsMaterial({ color: 0xffb366, size: 0.14, transparent: true, opacity: 0.6, blending: THREE.AdditiveBlending, depthWrite: false });
-const particles = new THREE.Points(pGeo, pMat);
-scene.add(particles);
-
-// Shockwave ring
-const ringMesh = new THREE.Mesh(
-  new THREE.RingGeometry(0.6, 0.9, 48),
-  new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0, side: THREE.DoubleSide })
-);
-ringMesh.rotation.x = -Math.PI / 2;
-ringMesh.position.y = 0.08;
-scene.add(ringMesh);
-
-// Stars for 11 PW ascent
-const starPos = new Float32Array(900 * 3);
-for (let i = 0; i < 900; i++) {
-  const th = Math.random() * Math.PI * 2, ph = Math.acos(2 * Math.random() - 1);
-  starPos[i*3] = 450 * Math.sin(ph) * Math.cos(th);
-  starPos[i*3+1] = Math.abs(450 * Math.cos(ph)) + 20;
-  starPos[i*3+2] = 450 * Math.sin(ph) * Math.sin(th);
-}
-const starGeo = new THREE.BufferGeometry();
-starGeo.setAttribute('position', new THREE.BufferAttribute(starPos, 3));
-const starMat = new THREE.PointsMaterial({ color: 0xffffff, size: 1.5, transparent: true, opacity: 0 });
-scene.add(new THREE.Points(starGeo, starMat));
-
-// Simulation state
-let stepIdx = 1, tempK = T_AMB, melt = 0;
-let boxY = 0.5, boxVy = 0, boxX = 0, boxVx = 0, shockR = 0;
+// Sandbox thrown bodies
+const MAT_DEF = {
+  balloon:  { color: 0x38bdf8, meltT: 373,  size: 0.32, shape: 'sphere', name: 'Balon' },
+  lead:     { color: 0x64748b, meltT: 600,  size: 0.34, shape: 'box',    name: 'Ołów' },
+  steel:    { color: 0xcbd5e1, meltT: 1811, size: 0.36, shape: 'box',    name: 'Stal' },
+  tungsten: { color: 0x475569, meltT: 3695, size: 0.36, shape: 'box',    name: 'Wolfram' },
+  crate:    { color: 0xb45309, meltT: 550,  size: 0.55, shape: 'box',    name: 'Skrzynka' }
+};
+const bodies = [];
 const audio = new ProceduralAudio();
 
-// Build UI buttons
+function spawnObject(kind) {
+  const def = MAT_DEF[kind];
+  const geo = def.shape === 'sphere' ? new THREE.SphereGeometry(def.size, 16, 16) : new THREE.BoxGeometry(def.size, def.size, def.size);
+  const mat = new THREE.MeshStandardMaterial({ color: def.color, metalness: kind==='crate'||kind==='balloon'?0.1:0.8, roughness: 0.35 });
+  const mesh = new THREE.Mesh(geo, mat);
+  const start = camera.position.clone().lerp(boxMesh.position, 0.25);
+  mesh.position.copy(start);
+  const dir = boxMesh.position.clone().sub(start).normalize();
+  const vel = dir.multiplyScalar(9.5); vel.y += 3.2;
+  scene.add(mesh);
+  bodies.push({ kind, def, mesh, vel, temp: T_AMB, integrity: 1.0, alive: true });
+}
+
+// UI setup
+let stepIdx = 1, tempK = T_AMB, melt = 0;
+const boxVel = new THREE.Vector3();
 const stepsEl = document.getElementById('powerSteps');
 const slider = document.getElementById('powerSlider');
 POWER_STEPS.forEach((s, i) => {
@@ -432,153 +445,153 @@ function setPowerStep(i) {
   const st = POWER_STEPS[stepIdx];
   document.getElementById('sTitle').textContent = `${st.label} — ${st.tag}`;
   document.getElementById('sDesc').textContent = st.note;
-  if (stepIdx === 13) {
-    boxVy = Math.max(boxVy, 28);
-    shockR = 0.5;
-    audio.boom(1.8, 45, 1.4);
-  }
+  if (stepIdx === 13) { boxVel.y = 26; audio.boom(1.8, 42, 1.3); }
 }
 setPowerStep(1);
 slider.oninput = e => setPowerStep(parseInt(e.target.value, 10));
 
+document.querySelectorAll('[data-spawn]').forEach(btn => btn.onclick = () => spawnObject(btn.dataset.spawn));
+document.getElementById('btnCamRoom').onclick = () => { camera.position.set(-4.5, 3.8, 6.2); controls.target.set(0, 1, 0); };
+document.getElementById('btnCamStreet').onclick = () => { camera.position.set(14, 7.5, 16); controls.target.set(10, 1.2, 0); };
 document.getElementById('btnAudio').onclick = e => {
-  const on = audio.toggle();
-  e.target.textContent = on ? '🔊 Audio: ON' : '🔇 Audio: OFF';
-  e.target.classList.toggle('ok', on);
+  const on = audio.toggle(); e.target.textContent = on ? '🔊 Audio' : '🔇 Audio'; e.target.classList.toggle('ok', on);
 };
-
-function throwBalloon() {
-  const P = POWER_STEPS[stepIdx].p;
-  if (P >= 1.875e8 || tempK > 2500) {
-    boxVy = 16 + Math.min(18, Math.log10(Math.max(1e8, P)) * 1.5);
-    boxVx = (Math.random() - 0.5) * 4;
-    shockR = 0.5;
-    audio.boom(1.3, 80, 0.8);
-    audio.hiss(0.9, 2800, 0.35);
-  } else {
-    audio.hiss(0.4, 3400, 0.18);
-    tempK = Math.max(T_AMB, tempK - 90);
-  }
-}
-document.getElementById('btnBalloon').onclick = throwBalloon;
 document.getElementById('btnReset').onclick = () => {
-  tempK = T_AMB; melt = 0; boxY = 0.5; boxVy = 0; boxX = 0; boxVx = 0;
+  tempK = T_AMB; melt = 0; boxMesh.position.set(0, 0.55, 0); boxVel.set(0,0,0);
+  doorBroken = false; door.position.set(3, 1.15, 0); door.rotation.set(0,0,0);
+  cat.position.set(-1.5, 0.05, 1.5);
+  bodies.forEach(b => scene.remove(b.mesh)); bodies.length = 0;
+  burnables.forEach(p => { p.burn = 0; p.mesh.material.color.copy(p.origColor); p.mesh.material.emissive.setHex(0); });
   setPowerStep(1);
-  camera.position.set(5.5, 4.2, 6.5);
-  controls.target.set(0, 0.7, 0);
 };
 window.addEventListener('keydown', e => {
   if (e.key === 'ArrowRight') setPowerStep(stepIdx + 1);
   if (e.key === 'ArrowLeft') setPowerStep(stepIdx - 1);
-  if (e.key.toLowerCase() === 'b') throwBalloon();
+  if (e.key.toLowerCase() === 'b') spawnObject('balloon');
 });
-window.addEventListener('resize', () => {
-  camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix();
-  renderer.setSize(innerWidth, innerHeight);
-});
+window.addEventListener('resize', () => { camera.aspect = innerWidth/innerHeight; camera.updateProjectionMatrix(); renderer.setSize(innerWidth, innerHeight); });
 
 const clock = new THREE.Clock();
 function animate() {
   requestAnimationFrame(animate);
   const dt = Math.min(clock.getDelta(), 0.05);
-  const t = clock.elapsedTime;
   const P = POWER_STEPS[stepIdx].p;
 
   tempK = stepThermodynamics(tempK, P, dt);
-  if (tempK > 1200) melt = Math.min(1, melt + dt * 0.12 * Math.min(4, (tempK - 1200) / 1500));
-  else melt = Math.max(0, melt - dt * 0.04);
+  melt = tempK > 1200 ? Math.min(1, melt + dt * 0.14) : Math.max(0, melt - dt * 0.04);
 
-  // Physics of box (gravity + atmospheric bounces >= 187.5 GW + 11 PW space launch)
-  if (stepIdx === 13) {
-    boxVy += 18 * dt;
-    boxY += boxVy * dt;
-  } else {
-    boxVy -= 9.81 * dt;
-    boxY += boxVy * dt;
-    boxX += boxVx * dt;
-    boxVx *= (1 - 0.8 * dt);
-    const groundY = 0.5 - melt * 0.45;
-    if (boxY <= groundY) {
-      boxY = groundY;
-      if (P >= 1.875e11) {
-        boxVy = 7 + (stepIdx - 9) * 4.5;
-        shockR = 0.5;
-        audio.boom(1.0 + (stepIdx - 9) * 0.2, 55, 0.7);
-      } else {
-        boxVy = Math.abs(boxVy) > 2 ? -boxVy * 0.35 : 0;
+  // Box motion
+  if (stepIdx === 13) { boxVel.y += 16 * dt; }
+  else { boxVel.y -= 9.81 * dt; }
+  boxMesh.position.addScaledVector(boxVel, dt);
+  boxVel.x *= (1 - 0.6 * dt); boxVel.z *= (1 - 0.6 * dt);
+  if (boxMesh.position.y < 0.55 && stepIdx < 13) {
+    boxMesh.position.y = 0.55;
+    if (P >= 1.875e11) { boxVel.y = 8 + (stepIdx - 9) * 4; audio.boom(1.1, 55, 0.7); }
+    else boxVel.y = Math.abs(boxVel.y) > 2 ? -boxVel.y * 0.3 : 0;
+  }
+  // Break door if box flies through x=3
+  if (!doorBroken && boxMesh.position.x > 2.2) {
+    doorBroken = true;
+    doorVel.set(11, 3.5, (Math.random()-0.5)*3);
+    doorRotVel.set(2, 4, -5);
+    audio.boom(1.2, 95, 0.5);
+  }
+  if (doorBroken) {
+    doorVel.y -= 9.81 * dt;
+    door.position.addScaledVector(doorVel, dt);
+    door.rotation.x += doorRotVel.x * dt; door.rotation.y += doorRotVel.y * dt; door.rotation.z += doorRotVel.z * dt;
+    if (door.position.y < 0.15) { door.position.y = 0.15; doorVel.multiplyScalar(0.4); doorRotVel.multiplyScalar(0.4); }
+  }
+
+  // Cat AI
+  let catTxt = "Spokojny";
+  if (stepIdx === 1) {
+    const tgt = new THREE.Vector3(-1.05, 0.05, 0.9);
+    cat.position.lerp(tgt, dt * 1.2);
+    cat.lookAt(boxMesh.position.x, 0.05, boxMesh.position.z);
+    catTxt = "Grzeje się przy 60°C 😺";
+  } else if (stepIdx >= 2) {
+    const flee = new THREE.Vector3(16, 0.05, 14);
+    cat.position.lerp(flee, dt * 0.9);
+    cat.lookAt(flee);
+    catTxt = "Bezpiecznie uciekł! 🏃‍♂️";
+  }
+
+  // Update thrown sandbox objects
+  for (let i = bodies.length - 1; i >= 0; i--) {
+    const b = bodies[i];
+    b.vel.y -= 9.81 * dt;
+    b.mesh.position.addScaledVector(b.vel, dt);
+    if (b.mesh.position.y < b.def.size * 0.5) {
+      b.mesh.position.y = b.def.size * 0.5;
+      b.vel.y = -b.vel.y * 0.35; b.vel.x *= 0.85; b.vel.z *= 0.85;
+    }
+    const dist = b.mesh.position.distanceTo(boxMesh.position);
+    if (dist < 0.85) {
+      if (b.kind === 'balloon') {
+        if (P >= 1.875e8 || tempK > 2400) {
+          // Steam explosion launches box out through the door onto the street!
+          boxVel.set(13.5, 6.5, (Math.random()-0.5)*1.5);
+          audio.boom(1.6, 65, 0.9); audio.hiss(0.9, 2600, 0.4);
+          camera.position.lerp(new THREE.Vector3(12, 7, 14), 0.35);
+        } else {
+          audio.hiss(0.4, 3400, 0.2);
+        }
+        scene.remove(b.mesh); bodies.splice(i, 1); continue;
       }
+      // Bounce off box
+      const n = b.mesh.position.clone().sub(boxMesh.position).normalize();
+      b.mesh.position.copy(boxMesh.position).addScaledVector(n, 0.86);
+      b.vel.reflect(n).multiplyScalar(0.45);
+    }
+    // Radiative heating & melting
+    const flux = P / (4 * Math.PI * Math.max(0.8, dist * dist));
+    const tTarget = Math.pow(flux / SIGMA + Math.pow(T_AMB, 4), 0.25);
+    b.temp += (Math.min(tempK, tTarget) - b.temp) * Math.min(1, dt * 0.6);
+    const mbb = kelvinToRGB(b.temp);
+    b.mesh.material.emissive.setRGB(mbb.r, mbb.g, mbb.b);
+    b.mesh.material.emissiveIntensity = Math.min(4, mbb.glow * 0.5);
+    if (b.temp > b.def.meltT) {
+      b.integrity -= dt * 0.45;
+      b.mesh.scale.set(1 + (1 - b.integrity) * 0.6, Math.max(0.08, b.integrity), 1 + (1 - b.integrity) * 0.6);
+      if (b.integrity <= 0.05) { scene.remove(b.mesh); bodies.splice(i, 1); }
     }
   }
-  boxMesh.position.set(boxX, boxY, 0);
-  if (boxY > 1.2) { boxMesh.rotation.x += dt * 1.4; boxMesh.rotation.z += dt * 0.9; }
-  else { boxMesh.rotation.x *= 0.9; boxMesh.rotation.z *= 0.9; }
 
-  // Blackbody visual & adaptive exposure
+  // Burnables & lava
+  burnables.forEach(p => {
+    const pos = p.worldRef ? p.worldRef.position : p.mesh.position;
+    const d = pos.distanceTo(boxMesh.position);
+    const radFlux = P / (4 * Math.PI * Math.max(1, d * d));
+    if (radFlux > 8000 || (d < 4 && tempK > p.igniteT)) {
+      p.burn = Math.min(1, p.burn + dt * 0.25);
+      p.mesh.material.color.lerpColors(p.origColor, new THREE.Color(0x111111), p.burn);
+      p.mesh.material.emissive.setRGB(p.burn * 0.9, p.burn * 0.25, 0.02);
+    }
+  });
+  lavaMesh.position.x = boxMesh.position.x; lavaMesh.position.z = boxMesh.position.z;
+  lavaMesh.scale.setScalar(1 + melt * 4.5);
+  lavaMesh.material.opacity = melt * 0.9;
+
+  // Box blackbody
   const bb = kelvinToRGB(tempK);
   boxMat.color.setRGB(bb.r, bb.g, bb.b);
   boxMat.emissive.setRGB(bb.r, bb.g, bb.b);
   boxMat.emissiveIntensity = bb.glow;
   boxLight.color.setRGB(bb.r, bb.g, bb.b);
-  boxLight.intensity = Math.min(160, bb.glow * 14);
+  boxLight.intensity = Math.min(180, bb.glow * 16);
 
-  const glowScale = 1 + Math.min(4.5, Math.max(0, Math.log10(Math.max(1, P)) - 7) * 0.55);
-  glowSphere.scale.setScalar(glowScale);
-  glowSphere.material.color.setRGB(bb.r, bb.g, bb.b);
-  glowSphere.material.opacity = Math.min(0.65, bb.glow * 0.08);
+  audio.update(P, tempK, Math.max(0, 1 - Math.max(0, boxMesh.position.y - 25)/60));
 
-  const targetExp = P > 1e8 ? Math.max(0.28, 1.0 - (Math.log10(P) - 8) * 0.1) : 1.0;
-  renderer.toneMappingExposure += (targetExp - renderer.toneMappingExposure) * 0.06;
-
-  // Floor uniforms
-  floorMat.uniforms.uTime.value = t;
-  floorMat.uniforms.uTemp.value = tempK;
-  floorMat.uniforms.uMelt.value = melt;
-  floorMat.uniforms.uBoxPos.value.copy(boxMesh.position);
-
-  // Shockwave animation
-  if (shockR > 0) {
-    shockR += dt * 24;
-    ringMesh.scale.setScalar(shockR);
-    ringMesh.material.opacity = Math.max(0, 1 - shockR / 22);
-    if (shockR > 22) shockR = 0;
-  }
-
-  // Particles
-  const speed = 1.2 + Math.max(0, Math.log10(Math.max(1e3, P)) - 3) * 1.4;
-  const posAttr = pGeo.attributes.position;
-  for (let i = 0; i < PCOUNT; i++) {
-    pLife[i] += dt * (0.4 + speed * 0.12);
-    if (pLife[i] > 1) {
-      pLife[i] = 0;
-      pPos[i*3] = boxX + (Math.random() - 0.5) * (1.2 + melt * 2);
-      pPos[i*3+1] = Math.max(0.1, boxY - 0.4 + Math.random() * 0.8);
-      pPos[i*3+2] = (Math.random() - 0.5) * (1.2 + melt * 2);
-    } else {
-      pPos[i*3] += Math.sin(t * 3 + i) * 0.015;
-      pPos[i*3+1] += dt * speed;
-      pPos[i*3+2] += Math.cos(t * 2.5 + i) * 0.015;
-    }
-  }
-  posAttr.needsUpdate = true;
-  pMat.color.setRGB(bb.r, bb.g, bb.b);
-  pMat.opacity = P > 0 ? Math.min(0.85, 0.18 + Math.max(0, Math.log10(Math.max(1, P)) - 3) * 0.07) : 0.05;
-
-  // Stars & camera tracking on 11 PW
-  starMat.opacity = Math.min(1, Math.max(0, (boxY - 12) / 35));
-  if (boxY > 3) controls.target.lerp(new THREE.Vector3(boxX, boxY, 0), 0.08);
-  else controls.target.lerp(new THREE.Vector3(boxX, 0.7, 0), 0.08);
-
-  const vac = Math.max(0, 1 - Math.max(0, boxY - 25) / 60);
-  audio.update(P, tempK, vac);
-
-  // HUD
   document.getElementById('tPower').textContent = fmtPower(P);
   document.getElementById('tTemp').textContent = fmtTemp(tempK);
-  document.getElementById('tFlux').textContent = fmtPower(P / AREA_BOX) + "/m²";
-  document.getElementById('tTnt').textContent = fmtTNT(P);
-  document.getElementById('tAlt').textContent = boxY > 1000 ? (boxY/1000).toFixed(2) + " km" : boxY.toFixed(1) + " m";
-  document.getElementById('tExp').textContent = renderer.toneMappingExposure.toFixed(2);
+  document.getElementById('tZone').textContent = boxMesh.position.y > 20 ? "Kosmos!" : (boxMesh.position.x > 3.5 ? "Akt II: Ulica" : "Akt I: Pokój");
+  document.getElementById('tDoor').textContent = doorBroken ? "Wyłamane 💥" : "Zamknięte";
+  document.getElementById('tCat').textContent = catTxt;
+  document.getElementById('tObjs').textContent = bodies.length;
 
+  controls.target.lerp(new THREE.Vector3(boxMesh.position.x, Math.max(0.8, boxMesh.position.y), boxMesh.position.z), 0.06);
   controls.update();
   renderer.render(scene, camera);
 }
