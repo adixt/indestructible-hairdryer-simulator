@@ -1,25 +1,25 @@
-# 🔥 Niezniszczalna Suszarka 3D — Wersja 3 (ScaleDirector — 4 Akty)
+# 🔥 Niezniszczalna Suszarka 3D — Wersja 4 (Gold Edition)
 
-Interaktywna, statyczna symulacja 3D w przeglądarce inspirowana rozdziałem **#35 (*Indestructible Hairdryer*)** z książki ***What If?*** Randalla Munroe — **Wersja 3 (Etap 3)** wprowadzająca architekturę wieloskalową **ScaleDirector** łączącą wszystkie 4 akty eksperymentu: od pokoju aż po orbitę okołoziemską.
+Interaktywna, statyczna symulacja 3D w przeglądarce inspirowana rozdziałem **#35 (*Indestructible Hairdryer*)** z książki ***What If?*** Randalla Munroe — **Wersja 4 (Etap 4 — Gold Edition)** wzbogacona o kamerę termowizyjną FLIR Ironbow, Tryb Kinowy, automatyczną wycieczkę z przewodnikiem, żywe wykresy fizyczne Canvas 2D oraz Quality Manager.
 
-## ✨ Co nowego w wersji 3 (Etap 3)
+## ✨ Co nowego w wersji 4 (Gold Edition)
 
-- **ScaleDirector (4 płynnie przełączane skale / akty):**
-  - **AKT I: Pokój (`1:1 m`)** — start eksperymentu i wybuch balonu z wodą przenoszący akcję na ulicę.
-  - **AKT II: Ulica (`1:1 m`)** — rosnące jezioro lawy i prąd wznoszący przy `18.75 GW+` wynoszący pudełko w atmosferę.
-  - **AKT III: Atmosfera i Kontynent (`1:100 m`)** — proceduralny teren 3D (góry, tajga, Wielkie Jezioro Niedźwiedzie na północy), odbicia balistyczne z wypalanymi świecącymi kraterami, półsfery fal uderzeniowych (obłok Wilsona) oraz licznik dystansu do jeziora.
-  - **AKT IV: Wielkie Jezioro Niedźwiedzie i Kosmos (skala orbitalna)** — wyłączenie mocy (`0 W`) i zatopienie w jeziorze, przycisk bezpieczeństwa **`⚠️ ODBLOKUJ I ODPAL 11 PW — ARMATA PAROWA`**, start powyżej prędkości ucieczki (`>11.2 km/s`), widok orbitalny proceduralnej Ziemi 3D z atmosferą oraz stopniowe zanikanie dźwięku do całkowitej ciszy w próżni powyżej `100 km`.
-- **Pełna telemetria wieloskalowa:** aktywna skala, moc, temperatura, wysokość, prędkość, dystans do jeziora oraz gęstość atmosfery / tłumienie dźwięku.
-- **Proceduralne audio (Web Audio API)** reagujące na przejście w próżnię.
+- **Kamera Termowizyjna FLIR Ironbow (`T`):** przełącznik w locie między realistycznym renderingiem optycznym AgX HDR a paletą termowizyjną FLIR Ironbow ze skalą temperatur.
+- **Tryb Kinowy (`H`):** płynne ukrycie całego interfejsu HUD do pełnoekranowej obserwacji i zrzutów ekranu.
+- **Wycieczka z przewodnikiem (`▶ Wycieczka` / Auto-Tour):** automatyczny, oskryptowany przelot przez cały eksperyment od `1.875 kW` przez etapy lawy i atmosfery aż po finałowe `11 PW` i orbitę.
+- **Wykresy Fizyczne na żywo (`📈 Wykresy`):** dwa dynamiczne wykresy Canvas 2D — logarytmiczna krzywa dochodzenia do równowagi Stefana–Boltzmanna oraz wykres wysokości lotu z zaznaczoną Linią Kármána (`100 km`).
+- **Rozbudowane Audio (Web Audio API):** suwak głośności, żywy wizualizator spektrum w pasku HUD oraz stopniowe tłumienie dźwięku w próżni (całkowita cisza powyżej `100 km`).
+- **Quality Manager & FPS HUD:** automatyczne (`Auto`) lub ręczne (`Wysoka`, `Średnia`, `Niska`) zarządzanie jakością obrazu z bieżącym licznikiem FPS, ilustracja SVG w stylu *xkcd* oraz okno pomocy (`?`).
 
 ## ⌨️ Sterowanie
 
 | Klawisz / Akcja | Działanie |
 | :--- | :--- |
 | `←` / `→` | Zmiana stopnia mocy (`0 W` – `11 PW`) |
-| `AKT I` – `AKT IV` | Ręczne przełączanie skali w `ScaleDirector` |
-| Przycisk akcji (prawy górny róg) | Fabularne przejście do kolejnego aktu (`Balon` → `Prąd wznoszący` → `0 W Jezioro` → `11 PW`) |
-| `⚠️ ODBLOKUJ I ODPAL 11 PW` | Odpalenie finałowej armaty parowej w Akcie IV |
+| `T` | Przełączenie kamery termowizyjnej FLIR Ironbow |
+| `H` | Tryb Kinowy (ukrycie / przywrócenie HUD) |
+| `?` | Otwarcie / zamknięcie okna pomocy i skrótów |
+| `▶ Wycieczka` | Start / pauza automatycznej wycieczki przez wszystkie fazy eksperymentu |
 | Mysz (przeciąganie / scroll) | Obrót i przybliżenie kamery (`OrbitControls`) |
 
 ## 🚀 Uruchomienie lokalne
@@ -42,7 +42,7 @@ Następnie otwórz w przeglądarce adres `http://localhost:8080`.
    ```bash
    git init
    git add .
-   git commit -m "feat: release v3 (ScaleDirector — 4 Acts)"
+   git commit -m "feat: release v4 (Gold Edition — FLIR, Auto-Tour & Charts)"
    git branch -M main
    git remote add origin https://github.com/<TWOJ_LOGIN>/<NAZWA_REPO>.git
    git push -u origin main
