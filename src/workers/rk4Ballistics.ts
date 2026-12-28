@@ -1,3 +1,4 @@
+import { biomeAt, elevation, horizontalMetres } from '../core/geology'
 import { eta } from '../core/state'
 import { boilingFlux } from '../core/thermodynamics'
 export const mu = 3.986004418e14,
@@ -10,7 +11,8 @@ export const drag = (mach: number) =>
 export function muzzle(depth: number, power: number, mass: number, k = 95000) {
   const efficiency = Math.min(1, (Math.max(0, depth) / 85) ** 0.52)
   return (
-    (5200 + 11600 * efficiency) * Math.sqrt(((((power / 1.1e16) * 1200) / mass) * boilingFlux(k)) / 2e6)
+    (5200 + 11600 * efficiency) *
+    Math.sqrt(((((power / 1.1e16) * 1200) / mass) * boilingFlux(k)) / 2e6)
   )
 }
 
@@ -73,12 +75,19 @@ export class Flight {
 export class ContinentalFlight {
   readonly vertical = new Flight()
   readonly scale = 16
-  readonly horizontalSpeed = 1500
+  horizontalSpeed = 1500
+  distance = 0
+  get ground() {
+    return elevation(this.x, 0)
+  }
+  get clearance() {
+    return Math.max(0, this.vertical.h - this.ground)
+  }
   x = -82
   biome = 0
 
   constructor() {
-    this.vertical.h = 1320
+    this.vertical.h = this.ground + 1320
     this.vertical.flying = true
   }
   get speed() {
@@ -88,13 +97,26 @@ export class ContinentalFlight {
     let impact = false
     for (let left = dt * this.scale; left > 0;) {
       const step = Math.min(left, 0.016)
-      this.x += (this.horizontalSpeed * step) / 1200
+      // Effective horizontal jet power and shielded frontal area.
+      const accelerationX = (v: number) =>
+        ((power * 7e-6) / Math.max(300, v) - pressure(this.vertical.h, v) * drag(v / 343) * 0.055) /
+        mass
+      const mid = Math.max(
+        0,
+        this.horizontalSpeed + 0.5 * step * accelerationX(this.horizontalSpeed),
+      )
+      this.horizontalSpeed = Math.max(0, this.horizontalSpeed + step * accelerationX(mid))
+      this.distance += mid * step
+      this.x += (mid * step) / horizontalMetres
       if (this.x > 90) this.x -= 180
-      this.biome = this.x < -30 ? 0 : this.x < 30 ? 1 : 2
+      this.biome = biomeAt(this.x)
       this.vertical.advance(step, mass)
-      if (!this.vertical.flying) {
+      if (this.vertical.h <= this.ground) {
+        this.vertical.h = this.ground
+        this.horizontalSpeed *= 0.94 + 0.04 * eta[this.biome]
         const impulse = 90 + 195 * eta[this.biome]
         this.vertical.launch(impulse * ((power / 1.875e13) * (1200 / mass)) ** 0.12)
+        this.vertical.h = this.ground
         impact = true
       }
       left -= step

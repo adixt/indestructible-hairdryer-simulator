@@ -1,4 +1,5 @@
 import { profiles, labels, sample, exchange, nozzle, type Frame } from '../fluids/field'
+import { layerAt } from '../core/geology'
 import { state, steps, items, biomes, eta } from '../core/state'
 import { acts, actOf, entry, exposure } from '../core/scaleDirector'
 import { photosphere, regimes, regime } from '../core/thermodynamics'
@@ -313,6 +314,11 @@ export class Hud {
     }
     const rows: Record<string, string> = {}
     if (this.act <= 2) {
+      rows['Głębokość krateru'] = b[T.Crater].toFixed(2) + ' m'
+      if (state.slice) {
+        rows['Warstwa dna'] = layerAt(b[T.Crater]).name
+        rows['Rdzeń / obudowa'] = b[T.Core].toFixed(0) + ' / ' + k.toFixed(0) + ' K'
+      }
       if (flow) {
         rows['Przepływ'] =
           flow.depth === 1
@@ -348,7 +354,6 @@ export class Hud {
       rows['Moc ognia'] = (b[T.FireW] / 1000).toFixed(1) + ' kW'
       rows['Sadza pod sufitem'] = (1000 * b[T.Upper]).toFixed(2) + ' g'
       rows['Rozgorzenie'] = b[T.Flash] ? 'Aktywne' : 'Brak'
-      rows['Głębokość krateru'] = b[T.Crater].toFixed(2) + ' m'
       rows['W magmie'] = b[T.Erup] ? 'Erupcja' : state.mass > 2600 ? 'Tonie' : 'Unosi się'
       if (this.act === 2)
         rows['Auto · latarnia'] =
@@ -358,8 +363,13 @@ export class Hud {
       rows['Wysokość'] = (h / 1000).toFixed(1) + ' km'
       rows['Prędkość'] = (b[T.V] / 1000).toFixed(3) + ' km/s'
       rows.Mach = (Math.abs(b[T.V]) / 343).toFixed(2)
-      if (this.act === 3) rows.Biom = biomes[b[T.Biome]] + ' · η ' + eta[b[T.Biome]]
-      else {
+      if (this.act === 3) {
+        rows.Biom = biomes[b[T.Biome]] + ' · η ' + eta[b[T.Biome]]
+        rows['Droga pozioma'] = (b[T.Distance] / 1000).toFixed(2) + ' km'
+        rows['Prędkość pozioma'] = b[T.Horizontal].toFixed(1) + ' m/s'
+        rows['Teren n.p.m.'] = b[T.Ground].toFixed(0) + ' m'
+        rows['Nad gruntem'] = b[T.Clearance].toFixed(0) + ' m'
+      } else {
         rows['Start'] = 'Wielkie Jezioro Niedźwiedzie'
         rows['Max-Q'] = (b[T.Q] / 1e6).toFixed(1) + ' MPa'
         rows['Energia ε'] = (b[T.Energy] / 1e6).toFixed(2) + ' MJ/kg'

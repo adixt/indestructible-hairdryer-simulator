@@ -1,22 +1,12 @@
 import * as T from 'three/webgpu'
-import { block, shape, bake } from './models'
+import { shape } from './models'
+import { terrain } from './terrain'
+import { surface } from '../core/geology'
 
 export function continent() {
-  const group = new T.Group(),
-    land = new T.Group()
-  for (let i = 0; i < 3; i++) {
-    block(land, [0xa1d6e8, 0x537440, 0x65554d][i], (i - 1) * 60, -3, 0, 60, 6, 56)
-    for (let j = 0; j < 68; j++) {
-      const h = 1 + Math.sin(j * 24) ** 2 * 4
-      const x = (i - 1) * 60 + 28 * Math.cos(j * 2.4),
-        z = 5 + 20 * Math.sin(j * 11) ** 2
-      if (i === 1)
-        shape(land, new T.ConeGeometry(1.7, h + 2, 6), 0x204934, x, h / 2, z * (j % 3 ? -1 : 1))
-      else shape(land, new T.IcosahedronGeometry(h), i ? 0x857a76 : 0xe6faff, x, 0, -z)
-    }
-  }
-  bake(land)
-  group.add(land)
+  const group = new T.Group()
+  const { lod, clouds } = terrain()
+  group.add(lod, clouds)
   const geo = new T.BufferGeometry()
   for (const key of ['position', 'color'])
     geo.setAttribute(key, new T.BufferAttribute(new Float32Array(360 * 3), 3))
@@ -25,7 +15,12 @@ export function continent() {
   group.add(line)
   const cloud = new T.Mesh(
     new T.ConeGeometry(3, 8, 24, 1, true),
-    new T.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.35, side: T.DoubleSide }),
+    new T.MeshBasicMaterial({
+      color: 0xffffff,
+      transparent: true,
+      opacity: 0.35,
+      side: T.DoubleSide,
+    }),
   )
   cloud.rotation.z = -Math.PI / 2
   group.add(cloud)
@@ -38,7 +33,8 @@ export function continent() {
   let previous = 100,
     count = 0,
     index = 0
-  function update(pos: T.Vector3, v: number, impact: boolean) {
+  function update(pos: T.Vector3, v: number, impact: boolean, time: number) {
+    clouds.position.x = 5 * Math.sin(time * 0.25)
     if (pos.x < previous) {
       count = index = 0
       for (const c of craters) c.visible = false
@@ -46,14 +42,18 @@ export function continent() {
     previous = pos.x
     if (impact) {
       const c = craters[index++ % craters.length]
-      c.position.x = pos.x
+      c.position.set(pos.x, surface(pos.x, 0) + 0.16, 0)
       c.visible = true
     }
     const mach = v / 343
     cloud.visible = mach > 1
     cloud.position.copy(pos)
     cloud.position.x -= 3
-    cloud.scale.setScalar(Math.min(1.4, mach * 0.16))
+    cloud.scale.set(
+      Math.min(2, 2.67 / Math.sqrt(Math.max(0.01, mach * mach - 1))),
+      1,
+      Math.min(2, 2.67 / Math.sqrt(Math.max(0.01, mach * mach - 1))),
+    )
     if (count >= 360) {
       for (const k in geo.attributes) geo.attributes[k].array.copyWithin(0, 3)
       count--

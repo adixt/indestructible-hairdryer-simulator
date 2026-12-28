@@ -164,6 +164,10 @@ Wdrożono degradację złączy, podział brył w Rapier i deformację próbek.
    i parametry orbitalne. Zachować historyczny tryb z kalibracją powierzchni oporu.
    Nowy model oceniać niezależnie od wyniku prototypu dla 5 i 90 m.
 
+Etap 14 obejmuje lokalny przekrój termiczny i geologiczny, otoczenie ulicy
+oraz teren i ruch w akcie kontynentalnym. [Opis modelu i uproszczeń](docs/environment.md).
+Atmosfera i orbita pozostają zakresem etapu 15.
+
 ## 16. Instrumenty naukowe
 
 FLIR ma korzystać z temperatury i emisyjności powierzchni, Schlieren z gradientów
