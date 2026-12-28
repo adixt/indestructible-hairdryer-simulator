@@ -267,3 +267,22 @@ test('zmiana aktu lokalnego zachowuje uszkodzenia, wodę i położenie gruntu', 
   assert.deepEqual(out.slice(T.Debris), before.slice(T.Debris))
   sim.world.free()
 })
+
+test('wybór toru przestrzennego, pauza, dopływ ciepła i historyczna armata', () => {
+  const settings = { ...initial(), step: 13 }
+  const sim = new Simulation(settings)
+  const out = new Float32Array(T.Count)
+  sim.tick(0.016, out)
+  assert.ok(out[T.Spatial] && out[T.AeroJ] > 0 && out[T.MaxStress] === 0)
+  assert.ok(Math.abs(out[T.ResidualJ]) / out[T.InputJ] < 1e-8)
+  const before = out.slice(T.Spatial, T.Fragments)
+  sim.configure({ ...settings, paused: true })
+  sim.tick(0.1, out)
+  assert.deepEqual(out.slice(T.Spatial, T.Fragments), before)
+  sim.world.free()
+  const legacy = new Simulation({ ...settings, scenario: 'cannon' })
+  legacy.tick(0.016, out)
+  assert.equal(out[T.Spatial], 0)
+  assert.equal(out[T.AeroJ], 0)
+  legacy.world.free()
+})

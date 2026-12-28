@@ -2,6 +2,13 @@
 
 Interaktywny eksperyment inspirowany rozdziałem 35 książki *What If?* Randalla Munroe. Etap 7 łączy piaskownicę wersji 5, scenariusze 6A–6C i narzędzia Gold Edition w jednej aplikacji Vite + TypeScript. Interfejs jest po polsku.
 
+## Etap 15 — atmosfera i orbita
+
+W **Scenariuszach** wybierz **Orbita kołowa · 400 km**, aby zobaczyć tor,
+granicę dnia i nocy oraz parametry orbity. Dla wybranego zanurzenia porównaj
+**Start 3D z ustawionej głębokości** i **Start historyczny z suwaka**.
+[Założenia, interpretacja odczytów i wyniki testów](docs/orbit.md).
+
 ## Etap 14 — geologia i środowisko
 
 Włącz **Syndrom chiński**, by obserwować odsłanianie warstw gruntu.
@@ -117,9 +124,9 @@ Wybierz **Wycieczkę**, żeby zobaczyć kolejne skale z opisami. Możesz też us
 | I · Pokój | 0 W – 1,875 MW | Otwórz drzwi, włącz zraszacz i porównaj ciśnienie oraz temperaturę pod sufitem. |
 | II · Ulica | 18,75 MW – 187,5 GW | Obserwuj opony, BLEVE, latarnię i krater. W scenariuszu „Syndrom chiński” pudełko o masie 4500 kg dociera do warstwy wodonośnej. |
 | III · Kontynent | 1,875 TW – 187,5 TW | Porównaj skoki nad lodem, tajgą i skałą oraz kolor śladu zależny od liczby Macha. |
-| IV · Orbita | 11 PW | Porównaj strzały z głębokości 5 i 90 m. Obserwuj Max-Q, prędkość i znak energii właściwej po przekroczeniu 100 km. |
+| IV · Orbita | 11 PW | Porównaj strzały z głębokości 5 i 90 m. Obserwuj Max-Q, moc grzania i znak energii właściwej. |
 
-**Scenariusze** zawierają 12 gotowych eksperymentów, każdy z własnym stanem początkowym. Aby wykonać własny strzał, ustaw masę (100–5000 kg) i zanurzenie (0–446 m), następnie wybierz **Start z ustawionej głębokości**. Zmiana głębokości podczas lotu wpływa na kolejny start. **Reset** przywraca pokój, 1,875 kW, 1200 kg i 90 m.
+**Scenariusze** zawierają 13 gotowych eksperymentów, każdy z własnym stanem początkowym. Aby wykonać własny strzał, ustaw masę (100–5000 kg) i zanurzenie (0–446 m), następnie wybierz **Start 3D z ustawionej głębokości**. Zmiana głębokości podczas lotu wpływa na kolejny start. **Reset** przywraca pokój, 1,875 kW, 1200 kg i 90 m.
 
 W **Piaskownicy** znajdziesz balon, lód, cztery metale, skrzynkę, kanister i gaśnicę CO₂. W **Otoczeniu** sterujesz deszczem, drzwiami, zraszaczem i hydrantem. Sonda pokazuje odczyt pod kursorem. Na wąskim ekranie otwórz **Telemetrię**, żeby wybrać jeden z sześciu wykresów. Dźwięk włącza się przyciskiem głośnika. Głośność i jakość obrazu zmienisz w ustawieniach.
 
@@ -141,7 +148,7 @@ W **Piaskownicy** znajdziesz balon, lód, cztery metale, skrzynkę, kanister i g
 - `src/workers` ładuje Rapier WASM w osobnym module. Worker przesyła transformacje brył w wymienianych buforach `Float32Array` po siedem liczb na obiekt. Krok lokalnej fizyki wynosi 8 ms i maleje do 0,5 ms przy gwałtownych zdarzeniach. Start z jeziora włącza spowolnienie 0,03×.
 - `src/scenes` i `src/ui` odpowiadają za cztery sceny, efekty, sondę i HUD. Telemetria odświeża się co 100 ms niezależnie od renderowania.
 
-To model edukacyjny. Akty I i II współdzielą świat Rapiera. W akcie III integrator RK4 liczy ruch pionowy między odbiciami przy stałej prędkości poziomej 1500 m/s. Akt IV rozpoczyna nowy lot pionowy RK4 z prędkością zależną od zanurzenia, mocy i masy. Widok orbitalny kompresuje odległości. W modelu startu osłona parowa ogranicza efektywną powierzchnię oporu do 0,055 m² poniżej 40 km. Powierzchnia rośnie do 1 m² na wysokości 60 km. To założenie kalibracyjne pozwala odtworzyć dwa różne wyniki z prototypu 6C. FLIR i Schlieren są przybliżeniami wizualnymi. Do odczytów liczbowych służą sonda i telemetria.
+To model edukacyjny. Akty I i II współdzielą świat Rapiera. W akcie III prędkość pozioma zmienia się pod wpływem ciągu, oporu i odbić. Akt IV obsługuje przestrzenny ruch RK4 oraz historyczny start pionowy z kalibracją oporu. Widok orbitalny kompresuje odległości. FLIR i Schlieren są przybliżeniami wizualnymi. Do odczytów liczbowych służą sonda i telemetria.
 
 ## Testy i kompilacja
 

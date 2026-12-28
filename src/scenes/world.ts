@@ -330,7 +330,7 @@ export class World {
       arrow.setLength(Math.min(2, 0.25 + wind(power, r) * 0.14))
     }
     if (act === 3) this.continent.update(pos, b[M.V], !!(b[M.Blast] & EventBit.Impact), b[M.Time])
-    if (act === 4) this.orbit.update(pos.y, b[M.H])
+    if (act === 4) this.orbit.update(pos, b, state.epoch)
     if (b[M.Blast] && (state.scenario !== 'thunder' || b[M.Blast] & EventBit.Shock)) {
       this.waveAge = 0
       this.wave.position.copy(pos)
@@ -397,9 +397,16 @@ export class World {
     this.wave.visible = this.waveAge < duration
     this.wave.scale.setScalar((sonic ? 160 : 15) * (this.waveAge / duration) ** 0.4)
     this.wave.material.opacity = 0.7 * Math.max(0, 1 - this.waveAge / duration)
-    if (this.act === 4 && pos.y > 2 && pos.y < 150.6) {
+    if (this.act === 4 && b[M.Spatial] && b[M.H] >= 100000) {
+      this.goal.set(0, -75, 0)
+      this.eye
+        .set(165, -40, 228)
+        .sub(this.goal)
+        .multiplyScalar(Math.max(1, 1.1 / this.camera.aspect))
+        .add(this.goal)
+    } else if (this.act === 4 && (pos.y > 2 || b[M.Spatial]) && pos.y < 150.6) {
       const d = pos.y
-      this.goal.y = d * 0.45
+      this.goal.set(pos.x * 0.5, d * 0.45, pos.z * 0.5)
       this.eye.set(19 + d * 0.9, 13 + d * 0.68, 31 + d * 1.6)
       this.transition = 0.2
     }
