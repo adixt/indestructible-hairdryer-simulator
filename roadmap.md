@@ -172,11 +172,14 @@ orbitalne i warstwy atmosferyczne. Zachowano scenariusze historyczne.
 
 ## 16. Instrumenty naukowe
 
-FLIR ma korzystać z temperatury i emisyjności powierzchni, Schlieren z gradientów
-gęstości. Dodać wektory prędkości, mapy ciśnienia i naprężeń, przekrój 3D,
-rozszerzony bilans energii, spektrometr, eksport CSV/JSON oraz porównanie dwóch
-eksperymentów obok siebie. Przy stałej temperaturze zmiana oświetlenia widzialnego
-nie powinna zmieniać odczytu termowizji.
+Etap 16 wdraża termowizję opartą na temperaturze i emisyjności, Schlieren
+z gradientu gęstości oraz mapy ciśnienia i naprężeń. Przekroje pola 3D i wektory
+korzystają z wybranej warstwy. Laboratorium udostępnia spektrometr, porównanie
+A/B oraz eksport CSV i JSON. Bilans pokazuje sumy i względny błąd domknięcia.
+
+Test obrazu potwierdza niezależność FLIR od światła i ekspozycji w WebGL2
+i WebGPU oraz reakcję na zmianę temperatury.
+[Obsługa, założenia fizyczne i testy](docs/instruments.md).
 
 ## Architektura docelowa
 

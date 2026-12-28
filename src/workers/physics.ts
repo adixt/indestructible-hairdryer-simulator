@@ -21,6 +21,8 @@ import {
   firstItem,
   stride,
   strength,
+  stresses,
+  surfaceK,
   deformation,
   widths,
   heights,
@@ -406,6 +408,8 @@ export class Simulation {
       out[T.Weakest] = 1
       for (let i = 0; i < this.structure.pieces.length; i++) {
         const piece = this.structure.pieces[i]
+        out[stresses + i] = piece.stress
+        out[surfaceK + i] = piece.k
         if (piece.fragments.length) {
           for (const body of piece.fragments) write(out, out[T.Fragments]++, body, T.Debris)
         } else {

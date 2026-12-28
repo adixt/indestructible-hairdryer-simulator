@@ -38,7 +38,7 @@ export class ThermalField {
   private freeze = uniform(0)
   private co2 = uniform(0)
   readonly pools = new THREE.DataTexture(new Uint8Array(144), 12, 12, THREE.RedFormat)
-  private flir = uniform(0)
+
   private pulses = new Float32Array(n * n)
   private metal = new THREE.DataTexture(this.pulses, n, n, THREE.RedFormat, THREE.FloatType)
   private dirty = false
@@ -174,11 +174,7 @@ export class ThermalField {
     mat.emissiveNode = vec3(3, 0.52, 0.06).mul(
       glow.add(sample.a.mul(8).clamp().mul(this.freeze.oneMinus())),
     )
-    mat.colorNode = mix(
-      surface.mul(wet.mul(0.32).oneMinus()),
-      vec3(sample.x.div(2600).add(0.002)),
-      this.flir,
-    )
+    mat.colorNode = surface.mul(wet.mul(0.32).oneMinus())
     mat.side = THREE.DoubleSide
     this.floor = new THREE.Mesh(new THREE.PlaneGeometry(span, span, n - 1, n - 1), mat)
     this.floor.rotation.x = -Math.PI / 2
@@ -240,7 +236,7 @@ export class ThermalField {
     }
     for (let i = 0; i < 144; i++) this.pools.image.data![i] = Math.min(255, b[T.Pool + i] * 18000)
     this.pools.needsUpdate = true
-    this.flir.value = +state.flir
+
     this.dt.value = Math.min(0.05, dt)
     this.source.value.fromArray(b)
     this.power.value = steps[state.step].p

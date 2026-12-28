@@ -47,6 +47,18 @@
           <small>Temperatura obudowy</small><strong id="temp">20,0 °C</strong>
           <div id="bar"></div>
         </div>
+        <details id="lab">
+          <summary>Laboratorium · A/B i eksport</summary>
+          <label for="wavelength">Spektrometr obudowy · nm (log)</label>
+          <canvas id="spectrometer" width="500" height="164"></canvas>
+          <input id="wavelength" type="range" min="0" max="5" step="0.001" value="4" />
+          <output id="spectral"></output>
+          <div class="lab-buttons"><button id="saveA">Zapisz A</button><button id="saveB">Zapisz B</button></div>
+          <small>Zapisz przebieg, zmień warunki i zapisz drugi. Tabela pokazuje ostatnie odczyty.</small>
+          <table id="comparison"></table>
+          <div class="lab-buttons"><button id="export-csv">CSV</button><button id="export-json">JSON</button></div>
+          <small id="sample-count"></small>
+        </details>
         <div id="values"></div>
         <details id="energy">
           <summary>Bilans cieplny urządzenia i powietrza</summary>
