@@ -1,3 +1,4 @@
+import { readFile } from 'node:fs/promises'
 import { chromium, firefox, webkit } from 'playwright'
 import { preview } from 'vite'
 import { openSimulator } from './pages.mjs'
@@ -65,6 +66,24 @@ async function exerciseSimulator() {
   await page.keyboard.press('h')
   await page.waitForFunction(() => document.body.classList.contains('cinema'))
   await page.keyboard.press('Escape')
+  await click('#lab summary')
+  await click('#saveA')
+  await page.keyboard.press('ArrowRight')
+  await waitFor(() => document.querySelector('#step').value === '2')
+  await waitFor(() => document.querySelector('#lab').dataset.step === '2')
+  await click('#saveB')
+  for (const format of ['csv', 'json']) {
+    const download = page.waitForEvent('download')
+    await click('#export-' + format)
+    const data = await readFile(await (await download).path(), 'utf8')
+    if (format === 'csv') assert.match(data, /shell_K.*apparent_K.*run/)
+    else {
+      const { A, B, current } = JSON.parse(data)
+      assert.ok(current.length > 0 && A.at(-1).power_W < B.at(-1).power_W)
+    }
+  }
+  await page.keyboard.press('ArrowLeft')
+  await click('#lab summary')
   await click('#energy summary')
   await waitFor(() => document.querySelector('#budget').textContent.includes('Błąd bilansu'))
   assert.doesNotMatch(await page.innerText('#budget'), /NaN|Infinity/)
@@ -87,6 +106,11 @@ async function exerciseSimulator() {
   await page.keyboard.press('t')
   assert.ok(await page.isVisible('#scale'))
   await page.keyboard.press('t')
+  await page.keyboard.press('p')
+  await waitFor(() => document.querySelector('#values').textContent.includes('Przekrój CFD'))
+  await page.keyboard.press('s')
+  await waitFor(() => document.querySelector('#values').textContent.includes('Schlieren'))
+  await page.keyboard.press('s')
   await click('#tool-probe')
   await page.mouse.move(530, 460)
   assert.match(await page.innerText('#probe'), /kW/)

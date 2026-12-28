@@ -774,3 +774,74 @@ input[type='range']::-moz-range-thumb {
   white-space: pre-line;
   font-variant-numeric: tabular-nums;
 }
+#lab {
+  margin: 10px 0 16px;
+  font-size: 12px;
+  line-height: 1.55;
+}
+#lab summary {
+  cursor: pointer;
+  color: var(--mint);
+  font-size: 13px;
+}
+#lab label,
+#spectral,
+#lab small {
+  display: block;
+  margin-top: 8px;
+}
+#lab small {
+  font-size: 11px;
+  text-transform: none;
+  letter-spacing: 0;
+}
+#spectrometer {
+  display: block;
+  width: 100%;
+  margin-top: 8px;
+}
+#spectral {
+  font: 11px/1.6 var(--mono);
+  color: var(--mint);
+}
+.lab-buttons {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 6px;
+  margin: 10px 0;
+}
+.lab-buttons button {
+  padding: 8px;
+  background: #233245;
+  border: 1px solid #40526a;
+}
+.lab-buttons button:hover {
+  border-color: var(--mint);
+}
+#comparison {
+  width: 100%;
+  table-layout: fixed;
+  border-collapse: collapse;
+  font: 11px/1.45 var(--mono);
+}
+#comparison td {
+  border-bottom: 1px solid var(--line);
+  padding: 5px 1px;
+  text-align: right;
+  overflow-wrap: anywhere;
+}
+#comparison td:first-child {
+  text-align: left;
+  color: #a8b8c9;
+  width: 40%;
+}
+#comparison td:nth-child(2) {
+  color: var(--mint);
+}
+#comparison td:last-child {
+  color: var(--accent);
+}
+#plane-layer,
+#plane-axis {
+  margin-top: 10px;
+}

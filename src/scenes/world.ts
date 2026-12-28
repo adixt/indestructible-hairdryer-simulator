@@ -1,3 +1,5 @@
+import { Infrared, FlowPlane } from '../science/views'
+import { stresses } from '../workers/protocol'
 import { surface } from '../core/geology'
 import { sample, nozzle, type Frame } from '../fluids/field'
 import { temperatures, fractions, deformation, widths, heights } from '../workers/protocol'
@@ -28,6 +30,8 @@ function pose(m: T.Object3D, b: Float32Array, i: number) {
 }
 export class World {
   flow?: Frame
+  infrared = new Infrared()
+  plane = new FlowPlane()
   scene = new T.Scene()
   camera = new T.PerspectiveCamera(39, 1, 0.05, 1600)
   controls: OrbitControls
@@ -160,6 +164,7 @@ export class World {
       this.orbit.group,
       this.box.g,
       this.field.floor,
+      this.plane.mesh,
       this.particles.mesh,
       this.plasma,
       this.wave,
@@ -281,7 +286,12 @@ export class World {
         }
       }
       if (kind === 'lamp') m.rotation.z -= b[M.Lamp]
-      if (state.stress) m.material.color.setHSL(b[strength + i] * 0.33, 0.82, 0.5)
+      if (state.stress)
+        m.material.color.setHSL(
+          0.6 * (1 - b[stresses + i] / Math.max(1, b[M.MaxStress])),
+          0.9,
+          0.55,
+        )
       else m.material.color.setHex(parts[i][6])
     }
     this.debris.count = visible
@@ -307,14 +317,22 @@ export class World {
       }
     }
     const power = steps[state.step].p
-    for (const arrow of this.arrows) {
+    for (const [i, arrow] of this.arrows.entries()) {
       arrow.visible = local && state.vectors && (!!this.flow || power > 0)
       if (!arrow.visible) continue
-      const a = sample(this.flow, arrow.position.x, 0.7, arrow.position.z)
+      const u = ((i % 5) - 2) * 0.68,
+        v = (Math.floor(i / 5) - 2) * 0.68
+      const axis = this.flow?.depth === 16 ? state.plane : 'xz'
+      const fraction = (state.layer + 0.5) / 16
+      const cut = 6 * fraction - 3
+      if (axis === 'xz') arrow.position.set(u, this.flow?.depth === 16 ? fraction * 3.2 : 1.4, v)
+      else if (axis === 'xy') arrow.position.set(u, 1.6 + v, cut)
+      else arrow.position.set(cut, 1.6 + v, u)
+      const { x, y, z } = arrow.position
+      const a = sample(this.flow, x, y, z)
       if (a) {
         this.dir.set(a.x, a.y, a.z)
         const speed = this.dir.length()
-        arrow.position.y = 0.7
         arrow.visible = speed > 0.001
         if (arrow.visible) {
           arrow.setDirection(this.dir.normalize())
@@ -422,7 +440,9 @@ export class World {
     this.shake = Math.max(0, this.shake - dt)
     this.camera.position.y += shake
     this.optics.room = this.act === 1 && this.room.decor.visible && !state.slice
-    this.optics.render(this.scene, this.camera, pos, k, b[M.Time])
+    this.plane.update(this.flow, this.act <= 2)
+    if (state.flir) this.infrared.render(this, b)
+    else this.optics.render(this.scene, this.camera, pos)
     this.camera.position.y -= shake
   }
 }

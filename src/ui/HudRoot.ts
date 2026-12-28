@@ -1,3 +1,5 @@
+import { Lab } from './Lab'
+import { section } from '../science/instruments'
 import { profiles, labels, sample, exchange, nozzle, type Frame } from '../fluids/field'
 import { layerAt } from '../core/geology'
 import { state, steps, items, biomes, eta } from '../core/state'
@@ -35,6 +37,7 @@ const toggles = {
   hydrant: 'Hydrant',
   schlieren: 'Schlieren  ·  S',
   flir: 'FLIR Ironbow  ·  T',
+  pressureMap: 'Ciśnienie CFD · P',
   vectors: 'Wektory  ·  V',
   stress: 'Naprężenia  ·  N',
   slice: 'Przekrój  ·  X',
@@ -50,6 +53,7 @@ function button(parent: HTMLElement, label: string, fn: () => void, key = '') {
   return b
 }
 export class Hud {
+  lab = new Lab()
   charts = new Charts(el('graph') as HTMLCanvasElement, el('legend'))
   chart = el('chart') as HTMLSelectElement
   private readings = new Map<string, HTMLElement>()
@@ -125,6 +129,7 @@ export class Hud {
         t: 'flir',
         s: 'schlieren',
         v: 'vectors',
+        p: 'pressureMap',
         n: 'stress',
         x: 'slice',
       }
@@ -138,7 +143,7 @@ export class Hud {
     if (i === 13 && state.step === 13) state.epoch++
     state.step = Math.min(13, Math.max(0, i))
     state.scenario = ''
-    if (actOf(state) > 2) state.slice = false
+    if (actOf(state) > 2) state.slice = state.pressureMap = state.schlieren = state.stress = false
     this.sync()
   }
   close() {
@@ -150,7 +155,9 @@ export class Hud {
     this.spawn(i)
   }
   toggle(k: Toggle) {
-    if (actOf(state) > 2 && !['flir', 'schlieren'].includes(k)) this.setPower(1)
+    if (actOf(state) > 2 && k !== 'flir') this.setPower(1)
+    const views = ['flir', 'schlieren', 'pressureMap', 'stress', 'slice'] as const
+    if (!state[k] && views.some((v) => v === k)) for (const v of views) state[v] = false
     state[k] = !state[k]
     this.sync()
   }
@@ -182,7 +189,7 @@ export class Hud {
       title.textContent = 'Sterowanie'
       const help = document.createElement('p')
       help.innerText =
-        '← →    Zmiana mocy\nB    Balon z wodą\nT    Termowizja\nS    Schlieren\nN    Naprężenia\nV    Wektory wiatru\nX    Przekrój gruntu\nH    Tryb kinowy\n?    Pomoc\n\nObracaj kamerę przeciągnięciem. Użyj kółka lub dwóch palców do zmiany odległości. Wybierz 11 PW, aby wystartować z jeziora.'
+        '← →    Zmiana mocy\nB    Balon z wodą\nP    Mapa ciśnienia CFD\nT    Termowizja\nS    Schlieren\nN    Naprężenia\nV    Wektory wiatru\nX    Przekrój gruntu\nH    Tryb kinowy\n?    Pomoc\n\nObracaj kamerę przeciągnięciem. Użyj kółka lub dwóch palców do zmiany odległości. Wybierz 11 PW, aby wystartować z jeziora.'
       p.append(help)
     } else if (key === 'scenarios') {
       for (const [id, [name]] of Object.entries(scenarios))
@@ -202,7 +209,7 @@ export class Hud {
             state.epoch++
             state.step = 13
             state.paused = false
-            state.slice = false
+            state.slice = state.schlieren = state.pressureMap = state.stress = state.flir = false
             this.sync()
           },
         )
@@ -250,13 +257,36 @@ export class Hud {
       const keys: Toggle[] =
         key === 'env'
           ? ['rain', 'sprinkler', 'hydrant', 'door']
-          : ['schlieren', 'flir', 'vectors', 'stress', 'slice']
+          : ['schlieren', 'flir', 'pressureMap', 'vectors', 'stress', 'slice']
       for (const k of keys) {
         const btn = button(p, toggles[k], () => {
           this.toggle(k)
-          btn.classList.toggle('on', state[k])
+          keys.forEach((v, i) => p.querySelectorAll('button')[i].classList.toggle('on', state[v]))
         })
         btn.classList.toggle('on', state[k])
+      }
+      if (key === 'view') {
+        const axis = document.createElement('select')
+        axis.id = 'plane-axis'
+        axis.setAttribute('aria-label', 'Przekrój CFD')
+        for (const v of ['xz', 'xy', 'zy']) axis.add(new Option('CFD · ' + v.toUpperCase(), v))
+        axis.value = state.plane
+        axis.onchange = () => {
+          state.plane = axis.value as typeof state.plane
+          this.sync()
+        }
+        const layer = document.createElement('input')
+        layer.id = 'plane-layer'
+        layer.type = 'range'
+        layer.min = '0'
+        layer.max = '15'
+        layer.value = String(state.layer)
+        layer.setAttribute('aria-label', 'Warstwa CFD')
+        layer.oninput = () => {
+          state.layer = +layer.value
+          this.sync()
+        }
+        p.append(axis, layer)
       }
     }
   }
@@ -317,7 +347,22 @@ export class Hud {
       ctx.fillStyle = '#61dec8'
       for (let i = 0; i < 24; i++) ctx.fillRect(3 * i, 22, 2, -this.audio.bins[i] / 12)
     }
+    const reading = this.lab.update(b)
     const rows: Record<string, string> = {}
+    if (state.flir)
+      rows['FLIR · obudowa'] =
+        (reading.apparent_K - 273.15).toFixed(1) + ' °C · ε ' + reading.emissivity
+    if (state.pressureMap || state.schlieren) {
+      const label = state.pressureMap ? 'Δp · nieb. − / czerw. +' : 'Schlieren · ∂ρ'
+      if (flow) {
+        const cut = section(flow, state.plane, state.layer, state.schlieren)
+        rows[label] = '±' + cut.max.toPrecision(3) + (state.pressureMap ? ' Pa' : ' kg/m⁴')
+        rows['Przekrój CFD'] =
+          flow.depth === 1
+            ? '2D · XZ · 1,4 m'
+            : state.plane.toUpperCase() + ' · ' + (state.layer + 1) + '/16'
+      } else rows[label] = 'Oczekiwanie na CFD'
+    }
     if (this.act <= 2) {
       rows['Głębokość krateru'] = b[T.Crater].toFixed(2) + ' m'
       if (state.slice) {
@@ -351,6 +396,7 @@ export class Hud {
       rows['Pod sufitem'] = (b[T.Ceiling] - 273.15).toFixed(1) + ' °C'
       if (state.stress || b[T.Fragments]) rows['Odłamki'] = String(b[T.Fragments])
       if (state.stress) {
+        rows['Mapa MPa'] = 'Niebieski 0 → czerwony maks.'
         rows['Naprężenie maks.'] = (b[T.MaxStress] / 1e6).toFixed(1) + ' MPa'
         rows['Najsłabsze złącze'] = (100 * b[T.Weakest]).toFixed(1) + '%'
       }
@@ -452,6 +498,9 @@ export class Hud {
       'Wymiana powietrza: ' + joules(b[T.VentilatedJ]),
       'Chłodzenie wodą: ' + joules(b[T.WaterJ]),
       'Skraplanie poza urządzeniem: ' + joules(b[T.CondensedJ]),
+      'Suma dopływów: ' + joules(reading.supplied_J),
+      'Suma odpływów: ' + joules(reading.losses_J),
+      'Błąd względny: ' + (reading.relative_error * 100).toExponential(2) + '%',
       'Błąd bilansu: ' + joules(b[T.ResidualJ]),
     ].join('\n')
     rows['Ekspozycja'] = 'EV ' + ev.toFixed(1)

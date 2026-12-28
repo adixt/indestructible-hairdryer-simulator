@@ -13,6 +13,8 @@ export const temperatures = deposits + capacity,
 export const deformation = fractions + capacity
 export const widths = deformation + capacity
 export const heights = widths + capacity
+export const stresses = heights + capacity,
+  surfaceK = stresses + parts.length
 export enum T {
   Temp = 512,
   Ceiling,
@@ -83,7 +85,7 @@ export enum T {
   Debris,
   Count = Debris + fragmentCount * stride,
 }
-if (heights + capacity > T.Temp) throw Error('Przepełnienie bufora fizyki')
+if (surfaceK + parts.length > T.Temp) throw Error('Przepełnienie bufora fizyki')
 export enum EventBit {
   Shock = 1,
   Glass = 2,

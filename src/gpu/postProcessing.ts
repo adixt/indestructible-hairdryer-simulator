@@ -6,7 +6,6 @@ import {
   vec2,
   vec3,
   vec4,
-  dot,
   mix,
   screenUV,
   texture,
@@ -31,13 +30,9 @@ export class Optics {
 
   private shafts = uniform(0)
   private quad: THREE.QuadMesh
-  private flir = uniform(0)
   readonly aerosol = uniform(new THREE.Vector3())
   readonly origin = uniform(new THREE.Vector3())
 
-  private haze = uniform(0)
-  private center = uniform(new THREE.Vector2())
-  private t = uniform(0)
   private pos = new THREE.Vector3()
   constructor(
     private renderer: THREE.WebGPURenderer,
@@ -45,29 +40,7 @@ export class Optics {
   ) {
     const mat = new THREE.NodeMaterial()
     const uv = screenUV
-    const p = uv.sub(this.center)
-    const heat = p.x.mul(12).add(this.t).sin().mul(0.018).add(p.x)
-    const envelope = heat
-      .mul(heat)
-      .mul(-145)
-      .sub(p.y.add(0.17).mul(p.y.add(0.17)).mul(22))
-      .exp()
-    // Gladstone–Dale: n - 1 = K rho. Deflect the ray along the density gradient.
-    const rho = float(1.225).sub(envelope.mul(this.haze))
-    const gradient = vec2(rho.dFdx(), rho.dFdy()).mul(0.000226)
-    const rgb = texture(this.target.texture, uv.add(gradient.mul(1550))).rgb
-    const l = dot(rgb, vec3(0.2126, 0.7152, 0.0722))
-      .mul(1.8)
-      .add(0.001)
-      .pow(0.52)
-      .clamp()
-    const iron = mix(
-      mix(vec3(0.005, 0.001, 0.04), vec3(0.42, 0.015, 0.6), l.mul(3).clamp()),
-      vec3(2, 0.22, 0.025),
-      l.sub(0.3).mul(3).clamp(),
-    )
-    const color = mix(iron, vec3(3, 3, 1.6), l.sub(0.63).mul(2.7).clamp())
-
+    const rgb = texture(this.target.texture, uv).rgb
     this.plain = mat
     this.target.depthTexture = new THREE.DepthTexture(1, 1, THREE.UnsignedIntType)
     const depth = texture(this.target.depthTexture)
@@ -106,7 +79,7 @@ export class Optics {
       fogDepth.div(tau.max(0.00001)),
     )
     const trans = tau.negate().exp()
-    mat.fragmentNode = vec4(mix(scatter, mix(rgb, color, this.flir), trans), 1)
+    mat.fragmentNode = vec4(mix(scatter, rgb, trans), 1)
     const dist = view.z.negate()
     const coc = dist.sub(this.focus).abs().div(dist.max(0.1)).mul(9).clamp(0, 5).mul(this.lens)
     let blur = rgb.mul(2),
@@ -182,11 +155,8 @@ export class Optics {
     this.target.setSize(w, h)
     this.pixel.value.set(1 / Math.max(1, w), 1 / Math.max(1, h))
   }
-  render(scene: THREE.Scene, camera: THREE.Camera, box: THREE.Vector3, k: number, t: number) {
+  render(scene: THREE.Scene, camera: THREE.Camera, box: THREE.Vector3) {
     const r = this.renderer
-    this.flir.value = +state.flir
-    this.haze.value = state.schlieren ? Math.min(1.2, 0.35 + (k - 293) / 550) : 0
-    this.t.value = t * 4
     camera.updateMatrixWorld()
     this.inv.value.copy(camera.projectionMatrixInverse)
     this.proj.value.copy(camera.projectionMatrix)
@@ -198,9 +168,9 @@ export class Optics {
 
     this.shafts.value = +this.room
     this.quad.material =
-      this.level && !state.flir && !state.schlieren && !state.stress ? this.enhanced : this.plain
-    const p = this.pos.copy(box).project(camera)
-    this.center.value.set(p.x * 0.5 + 0.5, 0.5 - p.y * 0.5)
+      this.level && !state.pressureMap && !state.schlieren && !state.stress
+        ? this.enhanced
+        : this.plain
     r.setRenderTarget(this.target)
     r.render(scene, camera)
     r.setRenderTarget(null)

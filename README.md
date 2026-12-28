@@ -2,6 +2,14 @@
 
 Interaktywny eksperyment inspirowany rozdziałem 35 książki *What If?* Randalla Munroe. Etap 7 łączy piaskownicę wersji 5, scenariusze 6A–6C i narzędzia Gold Edition w jednej aplikacji Vite + TypeScript. Interfejs jest po polsku.
 
+## Etap 16 — laboratorium
+
+W panelu pomiarów otwórz **Laboratorium · A/B i eksport**. Zapisz pierwszy
+przebieg jako A, uruchom drugi scenariusz i zapisz B. Porównaj końcowe odczyty
+w tabeli lub pobierz serie w CSV albo JSON. W menu **Widok** wybierz płaszczyznę
+i warstwę pola CFD dla mapy ciśnienia, Schlieren i wektorów.
+[Instrukcja, skale i ograniczenia pomiarów](docs/instruments.md).
+
 ## Etap 15 — atmosfera i orbita
 
 W **Scenariuszach** wybierz **Orbita kołowa · 400 km**, aby zobaczyć tor,
@@ -135,6 +143,7 @@ W **Piaskownicy** znajdziesz balon, lód, cztery metale, skrzynkę, kanister i g
 | ← / → | Zmień moc o jeden z 14 stopni |
 | B | Rzuć balon z wodą |
 | V | Pokaż wektory wiatru |
+| P | Mapa różnicy ciśnienia CFD |
 | S / T | Przełącz Schlieren / FLIR Ironbow |
 | N / X | Pokaż naprężenia / przekrój geologiczny |
 | H / Esc | Przełącz tryb kinowy / przywróć panel |
@@ -148,7 +157,7 @@ W **Piaskownicy** znajdziesz balon, lód, cztery metale, skrzynkę, kanister i g
 - `src/workers` ładuje Rapier WASM w osobnym module. Worker przesyła transformacje brył w wymienianych buforach `Float32Array` po siedem liczb na obiekt. Krok lokalnej fizyki wynosi 8 ms i maleje do 0,5 ms przy gwałtownych zdarzeniach. Start z jeziora włącza spowolnienie 0,03×.
 - `src/scenes` i `src/ui` odpowiadają za cztery sceny, efekty, sondę i HUD. Telemetria odświeża się co 100 ms niezależnie od renderowania.
 
-To model edukacyjny. Akty I i II współdzielą świat Rapiera. W akcie III prędkość pozioma zmienia się pod wpływem ciągu, oporu i odbić. Akt IV obsługuje przestrzenny ruch RK4 oraz historyczny start pionowy z kalibracją oporu. Widok orbitalny kompresuje odległości. FLIR i Schlieren są przybliżeniami wizualnymi. Do odczytów liczbowych służą sonda i telemetria.
+To model edukacyjny. Akty I i II współdzielą świat Rapiera. W akcie III prędkość pozioma zmienia się pod wpływem ciągu, oporu i odbić. Akt IV obsługuje przestrzenny ruch RK4 oraz historyczny start pionowy z kalibracją oporu. Widok orbitalny kompresuje odległości. FLIR szacuje temperaturę pozorną powierzchni, a Schlieren pokazuje gradient gęstości gazu w przekroju. Do odczytów liczbowych służą sonda i telemetria.
 
 ## Testy i kompilacja
 
