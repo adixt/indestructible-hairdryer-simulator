@@ -1,3 +1,4 @@
+import { aquifer, curve, verticalMetres } from '../core/geology'
 import { glassIndex } from '../core/parts'
 import { Fire } from '../thermodynamics/fire'
 import { Runoff } from '../thermodynamics/water'
@@ -229,7 +230,7 @@ export class Simulation {
         true,
       )
     }
-    if (!this.erupted && s.mass > 2600 && pos.y <= -3.8 && this.k > 1600) {
+    if (!this.erupted && s.mass > 2600 && pos.y <= -aquifer && this.k > 1600) {
       this.erupted = true
       this.blast(E.Steam, (21 * s.mass) / 1200)
     }
@@ -420,7 +421,11 @@ export class Simulation {
       }
     } else if (act === 3) {
       out[0] = this.hops.x
-      out[1] = 1 + this.hops.vertical.h / 120
+      out[1] = 1 + curve(this.hops.x, 0) + this.hops.vertical.h / verticalMetres
+      out[T.Distance] = this.hops.distance
+      out[T.Horizontal] = this.hops.horizontalSpeed
+      out[T.Ground] = this.hops.ground
+      out[T.Clearance] = this.hops.clearance
       out[6] = 1
     } else {
       out[1] = 0.6 + Math.min(150, f.h / 2200)

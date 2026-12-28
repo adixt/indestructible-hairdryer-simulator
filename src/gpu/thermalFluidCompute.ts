@@ -1,3 +1,4 @@
+import { strata } from '../core/geology'
 import * as THREE from 'three/webgpu'
 import {
   float,
@@ -46,6 +47,7 @@ export class ThermalField {
   private clear = true
   readonly grid = new Float32Array(samples ** 2 * 4)
   readonly albedo = texture(new THREE.Texture())
+  readonly section: THREE.Mesh
   readonly floor: THREE.Mesh
   constructor(
     private renderer: THREE.WebGPURenderer,
@@ -118,14 +120,8 @@ export class ThermalField {
       .clamp(0, 1)
       .mul(open)
     // Layer boundaries and latent heat change the excavation rate.
-    const rate = old.b
-      .lessThan(0.22)
-      .select(
-        1.25,
-        old.b
-          .lessThan(1.1)
-          .select(0.83, old.b.lessThan(3.8).select(1, old.b.lessThan(4.55).select(1.42, 0.51))),
-      )
+    let rate = float(strata[4].rate).mul(1)
+    for (let i = 3; i >= 0; i--) rate = old.b.lessThan(strata[i].base).select(strata[i].rate, rate)
     const depth = old.b
       .add(temp.sub(1157).mul(0.0006).clamp(0, 1.4).mul(this.dt).mul(rate))
       .min(5.5)
@@ -187,6 +183,26 @@ export class ThermalField {
     this.floor = new THREE.Mesh(new THREE.PlaneGeometry(span, span, n - 1, n - 1), mat)
     this.floor.rotation.x = -Math.PI / 2
     this.floor.position.x = center
+    // Cross-section at z=0. Sample the same field that deforms the floor.
+    const face = new THREE.MeshBasicNodeMaterial()
+    const depthM = uv().y.oneMinus().mul(6)
+    const cutSample = this.display.sample(
+      vec2(uv().x.sub(0.5).mul(16).sub(center).div(span).add(0.5), 0.5),
+    )
+    face.maskNode = depthM.greaterThanEqual(cutSample.b)
+    const rgb = (hex: number) => {
+      const c = new THREE.Color(hex)
+      return vec3(c.r, c.g, c.b)
+    }
+    let rock = rgb(strata[4].color).mul(1)
+    for (let i = 3; i >= 0; i--)
+      rock = depthM.lessThan(strata[i].base).select(rgb(strata[i].color), rock)
+    const excess = cutSample.r.mul(depthM.sub(cutSample.b).max(0).mul(-2).exp())
+    const bedding = depthM.add(uv().x.mul(25).sin().mul(0.035))
+    const grain = bedding.mul(76).sin().mul(0.04).add(bedding.mul(17).sin().mul(0.07)).add(0.93)
+    face.colorNode = mix(rock.mul(grain), vec3(3, 0.45, 0.04), excess.div(1800).clamp())
+    this.section = new THREE.Mesh(new THREE.PlaneGeometry(16, 6), face)
+    this.section.position.y = -3
   }
   reset() {
     this.clear = true

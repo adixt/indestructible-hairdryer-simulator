@@ -1,3 +1,4 @@
+import { surface } from '../core/geology'
 import { sample, nozzle, type Frame } from '../fluids/field'
 import { temperatures, fractions, deformation, widths, heights } from '../workers/protocol'
 import { materials } from '../thermodynamics/materials'
@@ -60,6 +61,10 @@ export class World {
   )
   private shard = new T.Object3D()
   private tint = new T.Color()
+  section = new T.Mesh(
+    new T.PlaneGeometry(1, 1, 32, 32),
+    new T.MeshBasicMaterial({ vertexColors: true, side: T.DoubleSide }),
+  )
   sphere = new T.SphereGeometry(0.26, 16, 12)
   cube = new T.BoxGeometry(0.4, 0.4, 0.4)
   objects = Array.from(
@@ -101,6 +106,11 @@ export class World {
     this.controls.maxDistance = 630
     this.controls.addEventListener('start', () => (this.transition = 0))
     this.field = new ThermalField(renderer, this.floorMap, update)
+    this.section.geometry.setAttribute(
+      'color',
+      new T.BufferAttribute(new Float32Array(33 * 33 * 3), 3),
+    )
+    this.scene.add(this.section, this.field.section)
     this.optics = new Optics(renderer, this.field.pools)
     const sun = this.sun
     sun.position.set(-3, 6, -9)
@@ -146,7 +156,6 @@ export class World {
       hemi,
       this.room.group,
       this.street.group,
-      this.street.layers,
       this.continent.group,
       this.orbit.group,
       this.box.g,
@@ -171,7 +180,7 @@ export class World {
     if (this.act) this.focus(this.act)
   }
   focus(act: number) {
-    const zoom = Math.max(1, 1.25 / this.camera.aspect)
+    const zoom = Math.max(1, (act === 3 ? 2.12 : 1.25) / this.camera.aspect)
     if (state.slice) {
       this.eye.set(0, -1.3, 13)
       this.goal.set(0, -1.9, 0)
@@ -182,8 +191,8 @@ export class World {
       this.eye.set(14, 11, 18)
       this.goal.set(3.2, 1.1, 0)
     } else if (act === 3) {
-      this.eye.set(0, 58, 158)
-      this.goal.set(0, 10, 0)
+      this.eye.set(0, 85, 159)
+      this.goal.set(0, 5, 0)
     } else {
       this.eye.set(19, 13, 31)
       this.goal.set(0, 2, 0)
@@ -210,7 +219,22 @@ export class World {
     const local = act <= 2
     this.room.group.visible = local && !state.slice
     this.street.group.visible = act === 2 && !state.slice
-    this.street.layers.visible = state.slice && local
+    this.street.jet.visible = state.hydrant
+    this.field.section.visible = state.slice && local
+    this.section.visible = state.slice && local
+    this.box.g.visible = !this.section.visible
+    if (this.section.visible) {
+      this.section.position.copy(pos)
+      this.section.position.z = Math.max(0.02, pos.z)
+      const { position, color } = this.section.geometry.attributes
+      for (let i = 0; i < position.count; i++) {
+        const edge = 2 * Math.max(Math.abs(position.getX(i)), Math.abs(position.getY(i)))
+        const temp = b[M.Core] + (b[M.Temp] - b[M.Core]) * edge ** 2
+        const heat = Math.min(1, Math.log1p(Math.max(0, temp - 293)) / 9)
+        color.setXYZ(i, heat * heat * 2, heat ** 4, 0.45 * (1 - heat))
+      }
+      color.needsUpdate = true
+    }
     this.continent.group.visible = act === 3
     this.orbit.group.visible = act === 4
     this.field.floor.visible = local
@@ -305,12 +329,12 @@ export class World {
       arrow.setDirection(this.dir.normalize())
       arrow.setLength(Math.min(2, 0.25 + wind(power, r) * 0.14))
     }
-    if (act === 3) this.continent.update(pos, b[M.V], !!(b[M.Blast] & EventBit.Impact))
+    if (act === 3) this.continent.update(pos, b[M.V], !!(b[M.Blast] & EventBit.Impact), b[M.Time])
     if (act === 4) this.orbit.update(pos.y, b[M.H])
     if (b[M.Blast] && (state.scenario !== 'thunder' || b[M.Blast] & EventBit.Shock)) {
       this.waveAge = 0
       this.wave.position.copy(pos)
-      this.wave.position.y = 0.12
+      this.wave.position.y = act === 3 ? surface(pos.x, 0) + 0.25 : 0.12
     }
     this.field.ingest(b)
   }
@@ -342,7 +366,7 @@ export class World {
       ? 1
       : 1.32 / (1 + 0.075 * Math.max(red, green, blue))
     const radius = photosphere(k, p, density(b[M.H]))
-    this.plasma.visible = radius > 0.5 && b[M.H] < 100000
+    this.plasma.visible = !state.slice && radius > 0.5 && b[M.H] < 100000
     this.plasma.position.copy(pos)
     this.plasma.scale.setScalar(Math.min(radius, this.act === 4 ? 1.8 : this.act === 3 ? 4 : 8))
     const axis = nozzle(b)

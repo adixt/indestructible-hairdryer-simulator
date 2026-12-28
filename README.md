@@ -2,6 +2,13 @@
 
 Interaktywny eksperyment inspirowany rozdziałem 35 książki *What If?* Randalla Munroe. Etap 7 łączy piaskownicę wersji 5, scenariusze 6A–6C i narzędzia Gold Edition w jednej aplikacji Vite + TypeScript. Interfejs jest po polsku.
 
+## Etap 14 — geologia i środowisko
+
+Włącz **Syndrom chiński**, by obserwować odsłanianie warstw gruntu.
+Klawisz **X** przełącza przekrój w pokoju i na ulicy. W scenariuszu
+**Kontrast biomów** porównaj prędkość poziomą i prześwit nad lodem,
+tajgą i górami. [Model terenu, skala i ograniczenia](docs/environment.md).
+
 ## Etap 13 — destrukcja termiczna
 
 Uruchom **Scenariusze → Zawalenie pokoju** i obserwuj złącza oraz odłamki.

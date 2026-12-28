@@ -251,3 +251,19 @@ test('bilans wody w scenie po odcięciu zraszacza, pauzie i zmianie masy', () =>
   assert.equal(out[T.WaterIn] + out[T.Liquid] + out[T.GasWater] + out[T.Exhausted], 0)
   s.world.free()
 })
+
+test('zmiana aktu lokalnego zachowuje uszkodzenia, wodę i położenie gruntu', () => {
+  const settings = { ...initial(), step: 4, scenario: 'collapse', rain: true }
+  const sim = new Simulation(settings)
+  const out = new Float32Array(T.Count)
+  sim.setTerrain(new Float32Array(samples ** 2).fill(-0.25))
+  for (let i = 0; i < 80; i++) sim.tick(0.016, out)
+  assert.ok(out[T.Fragments] > 0 && out[T.WaterIn] > 0)
+  const before = out.slice()
+  sim.configure({ ...settings, step: 5, scenario: '' })
+  sim.tick(0, out)
+  for (const field of [T.Crater, T.Temp, T.Fuel, T.Fragments, T.Mask, T.WaterIn, T.Liquid])
+    assert.equal(out[field], before[field])
+  assert.deepEqual(out.slice(T.Debris), before.slice(T.Debris))
+  sim.world.free()
+})
