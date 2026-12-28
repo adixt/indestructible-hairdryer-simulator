@@ -228,3 +228,26 @@ test('kierunek przepływu CFD wpływa na impuls przedmiotu w Rapier', () => {
   }
   assert.ok(velocity(5) > velocity(-5))
 })
+
+test('bilans wody w scenie po odcięciu zraszacza, pauzie i zmianie masy', () => {
+  const settings = { ...initial(), step: 3, sprinkler: true, door: true }
+  const s = new Simulation(settings)
+  s.k = 873
+  const out = new Float32Array(T.Count)
+  for (let i = 0; i < 160; i++) {
+    if (i === 80) s.configure({ ...settings, sprinkler: false })
+    s.tick(0.016, out)
+    const total = out[T.Liquid] + out[T.Fog] + out[T.GasWater] + out[T.Outlet] + out[T.Exhausted]
+    assert.ok(Math.abs(out[T.WaterIn] - total) < 1e-6)
+    assert.ok(Math.abs(out[T.ResidualJ]) < 0.01)
+  }
+  assert.ok(out[T.Reboiled] > 0 && out[T.Exhausted] > 0)
+  const before = out.slice(T.WaterIn)
+  s.configure({ ...settings, paused: true })
+  s.tick(0.016, out)
+  assert.deepEqual(out.slice(T.WaterIn), before)
+  s.configure({ ...settings, paused: true, mass: 1300 })
+  s.tick(0.016, out)
+  assert.equal(out[T.WaterIn] + out[T.Liquid] + out[T.GasWater] + out[T.Exhausted], 0)
+  s.world.free()
+})

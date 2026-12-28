@@ -56,14 +56,14 @@ export class FlowController {
       z: b[2],
       jet,
       hot: Math.max(0, Math.min(450, b[T.Ceiling] - 293.15)),
-      smoke: Math.min(2, Math.max(0, (b[T.Temp] - 580) / 500)),
-      vapor: Math.min(2, (Math.max(0, b[T.Vapor] - this.vapor) / elapsed) * 100),
+      smoke: Math.min(2, Math.max(0, b[T.SootRate] * 450)),
+      vapor: Math.min(2, (Math.max(0, b[T.Vapor] + b[T.Reboiled] - this.vapor) / elapsed) * 100),
       door: state.door,
       window: !!b[T.Window],
       mask: b[T.Mask],
       steps: Math.min(stepsDue, 3),
     }
-    this.vapor = b[T.Vapor]
+    this.vapor = b[T.Vapor] + b[T.Reboiled]
     this.time += stepsDue * dt
     this.busy = true
     this.worker.postMessage(msg)

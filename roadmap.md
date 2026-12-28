@@ -125,6 +125,10 @@ niskomachowego i warunków brzegowych.
   i masą wody, kondensację oraz efekt Leidenfrosta. Odróżnić niewidoczną parę
   wodną od widocznej mgły. Rozliczać zasoby cieczy, pary i odpływów.
 
+Wdrożono model spalania, wolumetryczny dym i mgłę oraz bilans wody.
+[Opis założeń i kontroli](docs/fire-water.md) obejmuje również uproszczenia
+dwustrefowego modelu dymu i spływu po posadzce.
+
 ## 13. Destrukcja
 
 Połączyć Rapier z naprężeniami termicznymi, degradacją złączy i proceduralnym

@@ -2,6 +2,14 @@
 
 Interaktywny eksperyment inspirowany rozdziałem 35 książki *What If?* Randalla Munroe. Etap 7 łączy piaskownicę wersji 5, scenariusze 6A–6C i narzędzia Gold Edition w jednej aplikacji Vite + TypeScript. Interfejs jest po polsku.
 
+## Etap 12 — ogień, dym i woda
+
+W **Scenariuszach** uruchom **Rozgorzenie**. Porównaj moc ognia, zużycie
+paliwa i ilość sadzy pod sufitem przed otwarciem drzwi i po nim.
+W **Efekcie Leidenfrosta** wyłącz deszcz i obserwuj spływanie oraz parowanie
+kałuż. W panelu pomiarów znajdziesz osobne odczyty pary i mgły.
+[Opis eksperymentów i ograniczeń modelu](docs/fire-water.md).
+
 ## Etap 11 — lokalny przepływ powietrza
 
 W pokoju wybierz **Ustawienia → Siatka przepływu**. Klawisz **V** pokazuje

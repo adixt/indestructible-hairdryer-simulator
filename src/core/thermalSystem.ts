@@ -15,6 +15,11 @@ export class ThermalSystem {
   core = ambient
   shell = ambient
   air = ambient
+  combustion = 0
+  warmAir(j: number) {
+    this.air = gasTemperature(gasEnergy(this.air) + j / airMass)
+    this.combustion += j
+  }
   input = 0
   radiated = 0
   ventilated = 0
@@ -46,6 +51,7 @@ export class ThermalSystem {
   get residual() {
     return (
       this.baseline +
+      this.combustion +
       this.input -
       this.stored -
       this.radiated -
@@ -64,7 +70,13 @@ export class ThermalSystem {
     this.mass = mass
     this.coolant = new Coolant()
     this.contactJ = this.intercepted = this.emitted = 0
-    this.input = this.radiated = this.ventilated = this.water = this.waterPower = 0
+    this.combustion =
+      this.input =
+      this.radiated =
+      this.ventilated =
+      this.water =
+      this.waterPower =
+        0
     this.baseline = this.stored
   }
   cool(joules: number, water = true) {
