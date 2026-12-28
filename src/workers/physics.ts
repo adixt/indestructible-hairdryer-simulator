@@ -12,7 +12,8 @@ import { initial, items, steps, center, samples, span, type Settings } from '../
 import { ambient, boilingFlux, flux, wind, saturation } from '../core/thermodynamics'
 import { actOf } from '../core/scaleDirector'
 import { Structure } from './breakableStructures'
-import { Flight, ContinentalFlight, energy, muzzle } from './rk4Ballistics'
+import { OrbitalFlight, elements, aero } from './orbitalFlight'
+import { Flight, ContinentalFlight, energy, muzzle, radius, mu } from './rk4Ballistics'
 import {
   T,
   EventBit as E,
@@ -65,7 +66,7 @@ export class Simulation {
   terrain?: R.Collider
   heights: Float32Array = new Float32Array(samples ** 2)
   objects: Array<Item | undefined> = new Array(capacity)
-  flight = new Flight()
+  flight: Flight | OrbitalFlight = new Flight()
   s = initial()
   readonly thermal = new ThermalSystem()
   readonly clock = new SimulationClock()
@@ -126,8 +127,14 @@ export class Simulation {
     this.door.setEnabled(!s.door && !(this.structure.mask & 112))
     if (actOf(s) === 4 && s.scenario !== 'nd' && launch) {
       this.k = Math.max(this.k, 95000)
-      this.flight.launch(muzzle(s.depth, steps[s.step].p, s.mass, this.k))
-      this.events |= E.Shock
+      const historical = ['shallow', 'cannon', 'legacy'].includes(s.scenario)
+      this.flight = historical ? new Flight() : new OrbitalFlight()
+      if (s.scenario === 'circular' && this.flight instanceof OrbitalFlight) {
+        this.flight.launch(Math.sqrt(mu / (radius + 400000)), 0, 51.6, 400000)
+      } else {
+        this.flight.launch(muzzle(s.depth, steps[s.step].p, s.mass, this.k))
+        this.events |= E.Shock
+      }
     }
     if (actOf(s) !== 4) this.flight = new Flight()
   }
@@ -388,7 +395,8 @@ export class Simulation {
           if (this.hops.tick(h, s.mass, p)) this.events |= E.Impact
         } else {
           const was = f.flying
-          f.tick(h, s.mass)
+          if (f instanceof OrbitalFlight) this.thermal.heatShell(f.tick(h, s.mass))
+          else f.tick(h, s.mass)
           if (was && !f.flying) this.events |= E.Impact
         }
       },
@@ -428,7 +436,32 @@ export class Simulation {
       out[T.Clearance] = this.hops.clearance
       out[6] = 1
     } else {
-      out[1] = 0.6 + Math.min(150, f.h / 2200)
+      if (f instanceof OrbitalFlight) {
+        const air = aero(f.h, f.v),
+          orbit = elements(f.r, f.velocity)
+        out[T.Spatial] = 1
+        out[T.FlightTime] = f.time
+        out[T.Radial] = f.radial
+        out[T.AirDensity] = air.rho
+        out[T.AeroPower] = air.heat
+        out[T.AeroJ] = this.thermal.aerodynamic
+        out[T.Eccentricity] = orbit.e
+        out[T.Periapsis] = orbit.peri
+        out[T.Apoapsis] = orbit.apo ?? -radius
+        out[T.Period] = orbit.period ?? 0
+        out[T.Inclination] = orbit.inclination
+        out.set(f.r, T.Position)
+        if (f.h < 100000) {
+          out[0] = f.r[0] / 2200
+          out[1] = 0.6 + f.h / 2200
+          out[2] = f.r[2] / 2200
+        } else {
+          const scale = 75 / radius
+          out[0] = f.r[0] * scale
+          out[1] = f.r[1] * scale - 75
+          out[2] = f.r[2] * scale
+        }
+      } else out[1] = 0.6 + Math.min(150, f.h / 2200)
       out[6] = 1
     }
     out[T.Temp] = this.k

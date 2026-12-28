@@ -119,6 +119,15 @@ async function exerciseSimulator() {
   await waitFor(() => document.querySelector('#values').textContent.includes('Tajga'))
   assert.match(await page.innerText('#values'), /Prędkość pozioma/)
   await stats()
+  await scenario('Orbita kołowa')
+  await waitFor(() => document.querySelector('#values').textContent.includes('Orbita związana'))
+  assert.match(await page.innerText('#values'), /92[.]41 min/)
+  await scenario('Start 3D')
+  await waitFor(
+    () =>
+      document.querySelector('#running').textContent === 'Symulacja aktywna' &&
+      document.querySelector('#values').textContent.includes('Grzanie aero.'),
+  )
   await scenario('Armata')
   await waitFor(() => document.querySelector('#values').textContent.includes('Ucieczka'))
   await stats()

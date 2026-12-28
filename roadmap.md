@@ -166,7 +166,9 @@ Wdrożono degradację złączy, podział brył w Rapier i deformację próbek.
 
 Etap 14 obejmuje lokalny przekrój termiczny i geologiczny, otoczenie ulicy
 oraz teren i ruch w akcie kontynentalnym. [Opis modelu i uproszczeń](docs/environment.md).
-Atmosfera i orbita pozostają zakresem etapu 15.
+Etap 15 wprowadza przestrzenny lot RK4, grzanie aerodynamiczne, parametry
+orbitalne i warstwy atmosferyczne. Zachowano scenariusze historyczne.
+[Porównanie modeli i kontrola orbity kołowej](docs/orbit.md).
 
 ## 16. Instrumenty naukowe
 

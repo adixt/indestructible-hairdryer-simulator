@@ -9,8 +9,9 @@ export const scenarios: Record<string, [string, number]> = {
   metals: ['Topnienie metali', 5],
   china: ['Syndrom chiński', 6],
   biomes: ['Kontrast biomów', 11],
-  shallow: ['Płytki strzał · 5 m', 13],
-  cannon: ['Armata · 90 m', 13],
+  circular: ['Orbita kołowa · 400 km', 13],
+  shallow: ['Płytki strzał · 5 m · historyczny', 13],
+  cannon: ['Armata · 90 m · historyczny', 13],
   nd: ['Test filtra ND', 1],
 }
 const durations = [5, 7, 12, 10, 16]

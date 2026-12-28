@@ -191,16 +191,21 @@ export class Hud {
           this.tour.stop()
           this.tour.run(id)
         })
-      button(p, 'Start z ustawionej głębokości', () => {
-        this.close()
-        this.tour.stop()
-        state.scenario = ''
-        state.epoch++
-        state.step = 13
-        state.paused = false
-        state.slice = false
-        this.sync()
-      })
+      for (const legacy of [false, true])
+        button(
+          p,
+          legacy ? 'Start historyczny z suwaka' : 'Start 3D z ustawionej głębokości',
+          () => {
+            this.close()
+            this.tour.stop()
+            state.scenario = legacy ? 'legacy' : ''
+            state.epoch++
+            state.step = 13
+            state.paused = false
+            state.slice = false
+            this.sync()
+          },
+        )
     } else if (key === 'items') {
       items.forEach((it, i) => button(p, it.name, () => this.throwItem(i)))
       button(p, 'Gaśnica CO₂', () => this.throwItem(-1))
@@ -362,7 +367,7 @@ export class Hud {
     } else {
       rows['Wysokość'] = (h / 1000).toFixed(1) + ' km'
       rows['Prędkość'] = (b[T.V] / 1000).toFixed(3) + ' km/s'
-      rows.Mach = (Math.abs(b[T.V]) / 343).toFixed(2)
+      if (h < 100000) rows.Mach = (Math.abs(b[T.V]) / 343).toFixed(2)
       if (this.act === 3) {
         rows.Biom = biomes[b[T.Biome]] + ' · η ' + eta[b[T.Biome]]
         rows['Droga pozioma'] = (b[T.Distance] / 1000).toFixed(2) + ' km'
@@ -370,11 +375,43 @@ export class Hud {
         rows['Teren n.p.m.'] = b[T.Ground].toFixed(0) + ' m'
         rows['Nad gruntem'] = b[T.Clearance].toFixed(0) + ' m'
       } else {
-        rows['Start'] = 'Wielkie Jezioro Niedźwiedzie'
+        const spatial = !!b[T.Spatial]
+        rows['Model lotu'] = spatial
+          ? 'Przestrzenny 3D'
+          : state.scenario === 'nd'
+            ? 'Test ND'
+            : 'Historyczny'
+        rows['Start'] =
+          state.scenario === 'circular' ? 'Orbita · 400 km' : 'Wielkie Jezioro Niedźwiedzie'
+        if (spatial) {
+          rows['Czas lotu'] = b[T.FlightTime].toFixed(1) + ' s'
+          rows['Gęstość'] = b[T.AirDensity].toExponential(2) + ' kg/m³'
+          rows['Grzanie aero.'] = (b[T.AeroPower] / 1e6).toFixed(3) + ' MW'
+          rows['Prędkość radialna'] =
+            (Math.abs(b[T.Radial]) < 0.05 ? 0 : b[T.Radial]).toFixed(1) + ' m/s'
+          if (b[T.V] > 0) {
+            rows['Mimośród'] = b[T.Eccentricity].toFixed(4)
+            rows['Nachylenie'] = b[T.Inclination].toFixed(1) + '°'
+            rows['Perygeum'] = (b[T.Periapsis] / 1000).toFixed(1) + ' km'
+            rows['Apogeum'] = b[T.Period] ? (b[T.Apoapsis] / 1000).toFixed(1) + ' km' : 'Otwarte'
+            if (b[T.Period] && b[T.Periapsis] > 0)
+              rows['Okres'] = (b[T.Period] / 60).toFixed(2) + ' min'
+          }
+        }
         rows['Max-Q'] = (b[T.Q] / 1e6).toFixed(1) + ' MPa'
         rows['Energia ε'] = (b[T.Energy] / 1e6).toFixed(2) + ' MJ/kg'
         rows['Tor lotu'] =
-          b[T.Energy] > 0 ? (h >= 100000 ? 'Ucieczka' : 'ε > 0') : h ? 'Suborbitalny' : 'Jezioro'
+          spatial && b[T.V] === 0
+            ? 'Kontakt z gruntem'
+            : spatial && b[T.Periapsis] >= 100000 && b[T.Period] > 0
+              ? 'Orbita związana'
+              : b[T.Energy] > 0
+                ? h >= 100000
+                  ? 'Ucieczka'
+                  : 'ε > 0'
+                : h
+                  ? 'Suborbitalny'
+                  : 'Jezioro'
       }
     }
     if (r > 0.5 && h < 100000) rows['Fotosfera'] = r.toFixed(1) + ' m'
@@ -405,6 +442,7 @@ export class Hud {
     const joules = (j: number) => j.toExponential(3).replace('.', ',') + ' J'
     el('budget').textContent = [
       'Rdzeń: ' + b[T.Core].toPrecision(5).replace('.', ',') + ' K',
+      'Grzanie aerodynamiczne: ' + joules(b[T.AeroJ]),
       'Od ognia do powietrza: ' + joules(b[T.FireJ]),
       'Dostarczono: ' + joules(b[T.InputJ]),
       'Zmiana energii: ' + joules(b[T.StoredJ]),
