@@ -1,3 +1,4 @@
+import { profiles, labels, sample, exchange, nozzle, type Frame } from '../fluids/field'
 import { state, steps, items, biomes, eta } from '../core/state'
 import { acts, actOf, entry, exposure } from '../core/scaleDirector'
 import { photosphere, regimes, regime } from '../core/thermodynamics'
@@ -211,6 +212,18 @@ export class Hud {
         }).classList.toggle('on', this.quality.auto ? i === 0 : this.quality.level === i - 1),
       )
       const label = document.createElement('label')
+      const title = document.createElement('h3')
+      title.textContent = 'Siatka przepływu'
+      const profile = document.createElement('select')
+      profile.id = 'flow-profile'
+      profile.setAttribute('aria-label', 'Siatka przepływu')
+      profiles.forEach((value, i) => profile.add(new Option(labels[i], String(value))))
+      profile.value = String(state.flow)
+      profile.onchange = () => {
+        state.flow = Number(profile.value)
+        this.sync()
+      }
+      p.append(title, profile)
       label.textContent = 'Głośność'
       const volume = document.createElement('input')
       volume.type = 'range'
@@ -274,7 +287,7 @@ export class Hud {
     }
     this.send()
   }
-  refresh(b: Float32Array) {
+  refresh(b: Float32Array, flow?: Frame) {
     const k = b[T.Temp],
       ev = exposure(steps[state.step].p),
       h = b[T.H],
@@ -300,6 +313,28 @@ export class Hud {
     }
     const rows: Record<string, string> = {}
     if (this.act <= 2) {
+      if (flow) {
+        rows['Przepływ'] =
+          flow.depth === 1
+            ? flow.fallback
+              ? '2D · tryb zastępczy'
+              : '2D · 128²'
+            : 'WebGPU · ' + flow.size + '³'
+        const axis = nozzle(b)
+        const air = sample(
+          flow,
+          b[0] + axis[0] * 0.62,
+          b[1] + axis[1] * 0.62,
+          b[2] + axis[2] * 0.62,
+        )
+        if (state.vectors) {
+          const q = exchange(flow.data)
+          rows['Napływ / odpływ'] = q.inflow.toFixed(3) + ' / ' + q.out.toFixed(3) + ' kg/s'
+          rows['Strumień pędu'] = q.momentum.toFixed(3) + ' N'
+        }
+        if (air) rows['Przy wylocie'] = Math.hypot(air.x, air.y, air.z).toFixed(2) + ' m/s'
+        rows['Model gazu'] = 'Przybliżenie niskomachowe'
+      }
       rows['Ciśnienie'] = (b[T.Pressure] / 1000).toFixed(1) + ' kPa'
       rows['Tlen O₂'] = b[T.Oxygen].toFixed(1) + ' %'
       rows['Pod sufitem'] = (b[T.Ceiling] - 273.15).toFixed(1) + ' °C'

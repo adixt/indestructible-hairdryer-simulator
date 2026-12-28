@@ -26,6 +26,7 @@ export const items = [
 ]
 export const initial = () => ({
   step: 1,
+  flow: 0,
   mass: 1200,
   depth: 90,
   door: false,

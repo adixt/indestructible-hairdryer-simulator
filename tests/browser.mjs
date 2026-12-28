@@ -34,9 +34,13 @@ const page = await browser.newPage({
 async function exerciseSimulator() {
   const errors = await openSimulator(page, url, process.env.EXPECTED_INDEX_SHA256)
   const click = (selector) => page.locator(selector).click()
-  const waitFor = (value) => page.waitForFunction(value, undefined, { timeout: ci ? 150000 : 60000 })
+  const waitFor = (value) =>
+    page.waitForFunction(value, undefined, { timeout: ci ? 150000 : 60000 })
   const stats = async () =>
-    console.log(await page.locator('#running').textContent(), await page.locator('#perf').textContent())
+    console.log(
+      await page.locator('#running').textContent(),
+      await page.locator('#perf').textContent(),
+    )
   if (process.env.WEBGL) assert.match(await page.textContent('#perf'), /WebGL2/)
   if (process.env.WEBGPU) assert.match(await page.textContent('#perf'), /WebGPU/)
   if (live) {
@@ -55,6 +59,7 @@ async function exerciseSimulator() {
     if (/GL_INVALID|shader error|validation error/i.test(m.text())) graphicsErrors.push(m.text())
   })
   await click('#options')
+  await page.selectOption('#flow-profile', '1')
   await page.getByText('Wysoka', { exact: true }).click()
   await waitFor(() => document.querySelector('#perf').textContent.includes('Wysoka'))
   await page.keyboard.press('h')
@@ -78,6 +83,7 @@ async function exerciseSimulator() {
   await page.keyboard.press('ArrowRight')
   await page.keyboard.press('b')
   await page.keyboard.press('v')
+  await waitFor(() => document.querySelector('#values').textContent.includes('Strumień pędu'))
   await page.keyboard.press('t')
   assert.ok(await page.isVisible('#scale'))
   await page.keyboard.press('t')
@@ -113,7 +119,7 @@ async function exerciseSimulator() {
   await stats()
   await click('#reset')
   await click('#options')
-  await page.getByText('Auto', { exact: true }).click()
+  await page.getByRole('button', { name: 'Auto', exact: true }).click()
   await page.setViewportSize({ width: 390, height: 820 })
   await waitFor(() => document.querySelector('#perf').textContent.includes('Auto'))
   await page.waitForTimeout(1200)

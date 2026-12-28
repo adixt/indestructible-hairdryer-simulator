@@ -1,3 +1,4 @@
+import { FlowController } from './fluids/controller'
 import './style.css'
 import { state } from './core/state'
 import { AudioEngine } from './core/audioEngine'
@@ -18,6 +19,12 @@ async function boot() {
   const world = new World(renderer, (heights) =>
     send({ type: 'terrain', heights, epoch: state.epoch }, [heights.buffer]),
   )
+  let currentFlow: import('./fluids/field').Frame | undefined
+  const flow = new FlowController('isWebGLBackend' in renderer.backend, (frame) => {
+    world.flow = frame
+    currentFlow = frame
+    send({ type: 'flow', epoch: state.epoch, frame })
+  })
   const resize = () => {
     world.quality(quality.level)
     world.resize(el('viewport').clientWidth, el('viewport').clientHeight, quality.ratio)
@@ -39,6 +46,7 @@ async function boot() {
       }
       if (state.paused) audio.update(0, current[T.H], state.step, true)
       send({ type: 'settings', settings: state })
+      flow.sync()
     },
     (kind) => {
       dirty = true
@@ -66,6 +74,7 @@ async function boot() {
     }
     tick.buffer = current
     current = data.buffer
+    flow.update(current)
     world.receive(current)
     ready = true
     if (current[T.Blast]) {
@@ -103,7 +112,7 @@ async function boot() {
   // Sample the HUD independently of rendering. Reuse the two transfer buffers
   // until the worker has finished with the previous frame.
   setInterval(() => {
-    if (ready && world.epoch === state.epoch) hud.refresh(current)
+    if (ready && world.epoch === state.epoch) hud.refresh(current, currentFlow)
   }, 100)
   setInterval(() => {
     if (!ready || document.hidden) {

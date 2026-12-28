@@ -56,6 +56,7 @@ export enum EventBit {
   Impact = 64,
 }
 export type Message =
+  | { type: 'flow'; frame?: import('../fluids/field').Frame; epoch: number }
   | { type: 'tick'; dt: number; buffer: Float32Array<ArrayBuffer> }
   | { type: 'settings'; settings: Settings }
   | { type: 'item'; kind: number }

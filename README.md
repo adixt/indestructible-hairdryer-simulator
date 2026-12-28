@@ -2,6 +2,17 @@
 
 Interaktywny eksperyment inspirowany rozdziałem 35 książki *What If?* Randalla Munroe. Etap 7 łączy piaskownicę wersji 5, scenariusze 6A–6C i narzędzia Gold Edition w jednej aplikacji Vite + TypeScript. Interfejs jest po polsku.
 
+## Etap 11 — lokalny przepływ powietrza
+
+W pokoju wybierz **Ustawienia → Siatka przepływu**. Klawisz **V** pokazuje
+wektory prędkości, napływ, odpływ i strumień pędu. Otwórz drzwi i porównaj
+odczyty. Sonda pokazuje lokalną temperaturę gazu, różnicę ciśnienia i względne
+ilości dymu oraz pary. Kolor strzałek zmienia się wraz z temperaturą.
+
+Tryb Auto wybiera 64³ na WebGPU i 128 × 128 na WebGL. Możesz wymusić siatkę
+3D do 192³. Przy braku zasobów obliczenia przechodzą na 2D.
+[Opis modelu, ograniczenia i testy](docs/flow.md).
+
 ## Etap 10 — termodynamika materiałów
 
 Wybierz **Scenariusze → Topnienie metali**. Telemetria pokazuje temperaturę
