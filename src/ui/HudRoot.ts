@@ -339,6 +339,9 @@ export class Hud {
       rows['Tlen O₂'] = b[T.Oxygen].toFixed(1) + ' %'
       rows['Pod sufitem'] = (b[T.Ceiling] - 273.15).toFixed(1) + ' °C'
       rows['Okno'] = b[T.Window] ? 'Wybite' : 'Całe'
+      rows['Paliwo / zwęglenie'] = b[T.Fuel].toFixed(2) + ' / ' + b[T.Char].toFixed(2) + ' kg'
+      rows['Moc ognia'] = (b[T.FireW] / 1000).toFixed(1) + ' kW'
+      rows['Sadza pod sufitem'] = (1000 * b[T.Upper]).toFixed(2) + ' g'
       rows['Rozgorzenie'] = b[T.Flash] ? 'Aktywne' : 'Brak'
       rows['Głębokość krateru'] = b[T.Crater].toFixed(2) + ' m'
       rows['W magmie'] = b[T.Erup] ? 'Erupcja' : state.mass > 2600 ? 'Tonie' : 'Unosi się'
@@ -370,20 +373,24 @@ export class Hud {
           (b[temperatures + i] - 273.15).toFixed(1) + ' °C' + melt
       }
       if (b[T.WaterIn] > 0) {
+        rows['Kałuże / mgła'] = b[T.Liquid].toFixed(3) + ' / ' + b[T.Fog].toFixed(3) + ' kg'
+        rows['Wyniesione z powietrzem'] = b[T.Exhausted].toFixed(3) + ' kg'
         rows['Woda na wejściu'] = b[T.WaterIn].toFixed(3) + ' kg'
-        rows['Para / odpływ'] = b[T.Vapor].toFixed(3) + ' / ' + b[T.Drain].toFixed(3) + ' kg'
+        rows['Para / odpływ'] = b[T.GasWater].toFixed(3) + ' / ' + b[T.Outlet].toFixed(3) + ' kg'
       }
     }
     const joules = (j: number) => j.toExponential(3).replace('.', ',') + ' J'
     el('budget').textContent = [
       'Rdzeń: ' + b[T.Core].toPrecision(5).replace('.', ',') + ' K',
+      'Od ognia do powietrza: ' + joules(b[T.FireJ]),
       'Dostarczono: ' + joules(b[T.InputJ]),
       'Zmiana energii: ' + joules(b[T.StoredJ]),
       'Promieniowanie: ' + joules(b[T.RadiatedJ]),
-      'W tym do próbek: ' + joules(b[T.InterceptedJ]),
+      'W tym do próbek i kałuż: ' + joules(b[T.InterceptedJ]),
       'Kontakt i gaśnica: ' + joules(b[T.ContactJ]),
       'Wymiana powietrza: ' + joules(b[T.VentilatedJ]),
       'Chłodzenie wodą: ' + joules(b[T.WaterJ]),
+      'Skraplanie poza urządzeniem: ' + joules(b[T.CondensedJ]),
       'Błąd bilansu: ' + joules(b[T.ResidualJ]),
     ].join('\n')
     rows['Ekspozycja'] = 'EV ' + ev.toFixed(1)

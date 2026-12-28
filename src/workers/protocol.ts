@@ -43,7 +43,22 @@ export enum T {
   WaterIn,
   Vapor,
   Drain,
-  Count,
+  Fuel,
+  Char,
+  FireW,
+  FireJ,
+  SootRate,
+  Lower,
+  Upper,
+  Liquid,
+  GasWater,
+  Fog,
+  Outlet,
+  Exhausted,
+  CondensedJ,
+  Reboiled,
+  Pool,
+  Count = Pool + 144,
 }
 if (fractions + capacity > T.Temp) throw Error('Przepełnienie bufora fizyki')
 export enum EventBit {

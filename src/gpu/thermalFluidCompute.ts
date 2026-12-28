@@ -30,12 +30,13 @@ export class ThermalField {
   private power = uniform(0)
   private walls = uniform(new THREE.Vector4())
   private cooling = uniform(0)
-  private oxygen = uniform(21)
+  private fire = uniform(0)
+  private soot = uniform(0)
   private cut = uniform(0)
   private local = uniform(1)
   private freeze = uniform(0)
   private co2 = uniform(0)
-  private wet = uniform(0)
+  readonly pools = new THREE.DataTexture(new Uint8Array(144), 12, 12, THREE.RedFormat)
   private flir = uniform(0)
   private pulses = new Float32Array(n * n)
   private metal = new THREE.DataTexture(this.pulses, n, n, THREE.RedFormat, THREE.FloatType)
@@ -85,11 +86,7 @@ export class ThermalField {
       .add(old.sample(screenUV.add(vec2(0, 1 / n))))
       .add(old.sample(screenUV.sub(vec2(0, 1 / n))))
       .sub(old.mul(4))
-    const burn = old.r
-      .greaterThan(287)
-      .and(old.r.lessThan(657))
-      .and(this.oxygen.greaterThan(10))
-      .select(140, 0)
+    const burn = this.fire.mul(140).div(r.mul(r).add(1))
     const latent = old.r.greaterThan(1107).and(old.r.lessThan(1257)).select(4.5, 1)
     const occlusion = p.x
       .lessThan(-3)
@@ -116,7 +113,7 @@ export class ThermalField {
     const smoke = old
       .sample(screenUV.sub(flow.mul(this.dt).div(span)))
       .g.add(lap.g.mul(this.dt))
-      .add(temp.mul(0.0004).mul(this.dt))
+      .add(this.soot.div(r.add(1)).mul(this.dt))
       .mul(float(1).sub(this.dt.mul(0.55)))
       .clamp(0, 1)
       .mul(open)
@@ -174,7 +171,8 @@ export class ThermalField {
       mix(vec3(3, 0.8, 0.18), vec3(0.6, 0.75, 0.9), this.freeze.min(1)),
       sample.a.mul(10).clamp(),
     ).add(sample.g.mul(0.12))
-    const wet = this.wet.mul(sample.r.div(95).oneMinus().clamp())
+    this.pools.magFilter = THREE.LinearFilter
+    const wet = texture(this.pools, world.div(6).add(0.5)).r.mul(1.8).clamp().mul(room.select(1, 0))
     mat.roughnessNode = mix(float(0.58), float(0.15), wet.max(sample.a.mul(10).clamp()))
     mat.metalnessNode = sample.a.mul(8).clamp(0, 0.82)
     mat.emissiveNode = vec3(3, 0.52, 0.06).mul(
@@ -224,13 +222,15 @@ export class ThermalField {
       r.clear()
       this.clear = false
     }
-    this.wet.value = +(state.rain || state.sprinkler || state.hydrant)
+    for (let i = 0; i < 144; i++) this.pools.image.data![i] = Math.min(255, b[T.Pool + i] * 18000)
+    this.pools.needsUpdate = true
     this.flir.value = +state.flir
     this.dt.value = Math.min(0.05, dt)
     this.source.value.fromArray(b)
     this.power.value = steps[state.step].p
     this.cooling.value = +state.rain * 110 + +state.hydrant * 360 + +state.sprinkler * 220
-    this.oxygen.value = b[T.Oxygen]
+    this.fire.value = b[T.FireW] / 2e6
+    this.soot.value = b[T.SootRate] * 120
     this.local.value = +(act === 1)
     this.cut.value = +state.slice
     this.walls.value.set(+!state.door, +!b[T.Window], +!(b[T.Mask] & 112), +!(b[T.Mask] & 15))

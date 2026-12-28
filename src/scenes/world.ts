@@ -14,7 +14,7 @@ import { dryer, block, groundMap } from './models'
 import { parts } from '../core/parts'
 import { items, state, steps } from '../core/state'
 import { actOf, exposure } from '../core/scaleDirector'
-import { wind, photosphere } from '../core/thermodynamics'
+import { regime, wind, photosphere } from '../core/thermodynamics'
 import { density } from '../workers/rk4Ballistics'
 import { capacity, firstItem, stride, strength, kinds, T as M, EventBit } from '../workers/protocol'
 import { ThermalField } from '../gpu/thermalFluidCompute'
@@ -94,7 +94,7 @@ export class World {
     this.controls.maxDistance = 630
     this.controls.addEventListener('start', () => (this.transition = 0))
     this.field = new ThermalField(renderer, this.floorMap, update)
-    this.optics = new Optics(renderer)
+    this.optics = new Optics(renderer, this.field.pools)
     const sun = this.sun
     sun.position.set(-3, 6, -9)
     sun.castShadow = true
@@ -320,7 +320,19 @@ export class World {
       pos.z + 0.55 * axis[2],
     )
     this.particles.drift.value.set(plume?.x ?? 0, plume?.y ?? 0, plume?.z ?? 0)
-    this.particles.update(pos, k, b[M.Time], count, this.waveAge < 0.45)
+    this.optics.aerosol.value.set(230 * b[M.Lower], 160 * b[M.Upper], Math.min(5, 350 * b[M.Fog]))
+    if (this.act > 2) this.optics.aerosol.value.setScalar(0)
+    this.optics.origin.value.copy(pos)
+
+    this.particles.update(
+      pos,
+      k,
+      b[M.Time],
+      count,
+      !!(b[M.Blast] & EventBit.Steam),
+      regime(k, b[M.Pressure]) === 4,
+      b[M.FireW],
+    )
     this.particles.mesh.visible &&= this.act <= 2
     const sonic = state.scenario === 'thunder'
     this.waveAge += dt

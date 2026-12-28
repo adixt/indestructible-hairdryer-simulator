@@ -1,3 +1,5 @@
+import { Fire } from '../thermodynamics/fire'
+import { Runoff } from '../thermodynamics/water'
 import { sample as flowAt, type Frame } from '../fluids/field'
 import { Sample } from '../thermodynamics/sample'
 import { materials } from '../thermodynamics/materials'
@@ -62,11 +64,16 @@ export class Simulation {
   }
   set k(value: number) {
     this.thermal.reset(this.s.mass, value)
+    this.runoff = new Runoff()
   }
   get ceiling() {
     return this.thermal.air
   }
-  oxygen = 20.9
+  fire = new Fire()
+  runoff = new Runoff()
+  get oxygen() {
+    return this.fire.oxygen
+  }
   pressure = 101300
   window = false
   flash = false
@@ -99,7 +106,10 @@ export class Simulation {
   }
   configure(s: Settings) {
     const launch = actOf(this.s) !== 4 || this.s.scenario === 'nd'
-    if (s.mass !== this.s.mass) this.thermal.reset(s.mass)
+    if (s.mass !== this.s.mass) {
+      this.thermal.reset(s.mass)
+      this.runoff = new Runoff()
+    }
     this.s = s
     this.shell.setMass(s.mass)
     this.box.wakeUp()
@@ -160,18 +170,14 @@ export class Simulation {
     const s = this.s,
       pos = this.box.translation(),
       v = this.box.linvel()
-    const vent = this.window || s.door || !!(this.structure.mask & 127)
+    const vent = actOf(s) > 1 || this.window || s.door || !!(this.structure.mask & 639)
     this.pressure +=
       ((vent ? 101300 : 101300 * (1 + (0.25 * (this.ceiling - ambient)) / ambient)) -
         this.pressure) *
       dt *
       3
-    this.oxygen = Math.max(
-      4,
-      this.oxygen +
-        dt *
-          ((vent ? (20.9 - this.oxygen) * 0.8 : 0) - (this.k > 600 ? (this.flash ? 3 : 1.4) : 0)),
-    )
+    this.fire.step(dt, Math.max(this.k, this.ceiling), vent, this.runoff.liquid)
+    this.thermal.warmAir(this.fire.power * dt * 0.22)
     if (!this.window && (this.pressure > 138000 || this.k > 980 || this.structure.mask & 15)) {
       this.window = true
       this.pane.setEnabled(false)
@@ -180,7 +186,8 @@ export class Simulation {
     const flash =
       this.ceiling > 833.15 &&
       0.92 * 5.670374419e-8 * (this.ceiling ** 4 - ambient ** 4) > 20000 &&
-      this.oxygen > 10
+      this.oxygen > 10 &&
+      this.fire.power > 0
     if (flash && !this.flash) this.blast(E.Fire, 1)
     this.flash = flash
     const mask = this.structure.mask
@@ -304,11 +311,22 @@ export class Simulation {
         else if (o.kind >= 2 && o.kind <= 5 && sample.fraction >= 1) {
           write(out, firstItem + i, o.body)
           out[deposits + i] = info.kg
-        } else if (q.y > -12 && !(o.kind === 6 && sample.k > 700)) continue
+        } else if (o.kind === 6 && sample.k > 700) this.fire.fuel += info.kg
+        else if (q.y > -12) continue
       }
       this.world.removeRigidBody(o.body)
       this.objects[i] = undefined
     }
+    this.thermal.intercepted += this.runoff.step(
+      dt,
+      this.thermal.coolant,
+      this.ceiling,
+      vent,
+      pos.x,
+      pos.z,
+      (remaining * 0.05) / (1 + pos.y ** 2),
+      this.pressure,
+    )
     this.world.timestep = dt
     this.world.step()
   }
@@ -391,6 +409,21 @@ export class Simulation {
     out[T.WaterIn] = this.thermal.coolant.supplied
     out[T.Vapor] = this.thermal.coolant.vapor
     out[T.Drain] = this.thermal.coolant.drain
+    out[T.Fuel] = this.fire.fuel
+    out[T.Char] = this.fire.char
+    out[T.FireW] = this.fire.power
+    out[T.FireJ] = this.thermal.combustion
+    out[T.SootRate] = this.fire.sootRate
+    out[T.Lower] = this.fire.lower
+    out[T.Upper] = this.fire.upper
+    out[T.Liquid] = this.runoff.liquid
+    out[T.GasWater] = this.runoff.vapor
+    out[T.Fog] = this.runoff.fog
+    out[T.Outlet] = this.runoff.outlet
+    out[T.Exhausted] = this.runoff.exhausted
+    out[T.CondensedJ] = this.runoff.latentJ
+    out[T.Reboiled] = this.runoff.evaporated
+    out.set(this.runoff.cells, T.Pool)
     out[T.ResidualJ] = this.thermal.residual
     out[T.Time] = this.time
     out[T.Crater] = this.deep

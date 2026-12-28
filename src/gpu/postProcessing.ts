@@ -28,15 +28,21 @@ export class Optics {
   private pixel = uniform(new THREE.Vector2())
   private focus = uniform(0)
   private lens = uniform(0)
-  private gloss = uniform(0)
+
   private shafts = uniform(0)
   private quad: THREE.QuadMesh
   private flir = uniform(0)
+  readonly aerosol = uniform(new THREE.Vector3())
+  readonly origin = uniform(new THREE.Vector3())
+
   private haze = uniform(0)
   private center = uniform(new THREE.Vector2())
   private t = uniform(0)
   private pos = new THREE.Vector3()
-  constructor(private renderer: THREE.WebGPURenderer) {
+  constructor(
+    private renderer: THREE.WebGPURenderer,
+    pools: THREE.DataTexture,
+  ) {
     const mat = new THREE.NodeMaterial()
     const uv = screenUV
     const p = uv.sub(this.center)
@@ -61,13 +67,46 @@ export class Optics {
       l.sub(0.3).mul(3).clamp(),
     )
     const color = mix(iron, vec3(3, 3, 1.6), l.sub(0.63).mul(2.7).clamp())
-    mat.fragmentNode = vec4(mix(rgb, color, this.flir), 1)
+
     this.plain = mat
     this.target.depthTexture = new THREE.DepthTexture(1, 1, THREE.UnsignedIntType)
     const depth = texture(this.target.depthTexture)
     const scene = texture(this.target.texture)
     const view = getViewPosition(uv, depth.sample(uv).r, this.inv)
     const worldPos = this.world.mul(vec4(view, 1)).xyz
+    // Intersect the visible ray with the room. Integrate optical depth
+    // through the upper smoke layer, the rising plume and condensed mist.
+    const delta = worldPos.sub(this.eye)
+    const dir = delta.normalize()
+    const safe = dir.abs().max(0.00001).mul(dir.sign().add(0.000001))
+    const a = vec3(-3, 0, -3).sub(this.eye).div(safe)
+    const b = vec3(3, 3.2, 3).sub(this.eye).div(safe)
+    const near = a.min(b),
+      far = a.max(b)
+    const start = near.x.max(near.y).max(near.z).max(0)
+    const end = far.x.min(far.y).min(far.z).min(delta.length())
+    const ds = end.sub(start).max(0).div(12)
+    let smoke = float(0).mul(1),
+      mist = float(0).mul(1)
+    for (let i = 0; i < 12; i++) {
+      const point = this.eye.add(dir.mul(start.add(ds.mul(i + 0.5))))
+      const h = point.y
+      const top = h.sub(2.05).mul(1.7).clamp()
+      const radial = point.xz.sub(this.origin.xz).length()
+      const plume = radial.div(h.mul(0.34).add(0.38).max(0.1)).oneMinus().clamp()
+      smoke = smoke.add(top.mul(this.aerosol.y).add(plume.mul(2).add(0.1).mul(this.aerosol.x)))
+      mist = mist.add(h.mul(0.7).oneMinus().clamp().mul(plume))
+    }
+    const sootDepth = smoke.mul(ds),
+      fogDepth = mist.mul(ds).mul(this.aerosol.z)
+    const tau = sootDepth.add(fogDepth)
+    const scatter = mix(
+      vec3(0.095, 0.076, 0.065),
+      vec3(0.73, 0.82, 0.9),
+      fogDepth.div(tau.max(0.00001)),
+    )
+    const trans = tau.negate().exp()
+    mat.fragmentNode = vec4(mix(scatter, mix(rgb, color, this.flir), trans), 1)
     const dist = view.z.negate()
     const coc = dist.sub(this.focus).abs().div(dist.max(0.1)).mul(9).clamp(0, 5).mul(this.lens)
     let blur = rgb.mul(2),
@@ -105,7 +144,12 @@ export class Optics {
       reflected = reflected.add(scene.sample(sampleUV).rgb.mul(weight))
       free = free.sub(weight)
     }
-    const wet = worldPos.y.abs().lessThan(0.012).select(this.gloss, 0)
+    const puddle = texture(pools, worldPos.xz.div(6).add(0.5)).r
+    const wet = worldPos.y
+      .abs()
+      .lessThan(0.012)
+      .and(worldPos.x.abs().max(worldPos.z.abs()).lessThan(3))
+      .select(puddle.mul(0.26), 0)
     // Integrate a window aperture along the visible segment of the camera ray.
     const eye = this.eye
     const direction = worldPos.sub(eye).normalize()
@@ -131,7 +175,7 @@ export class Optics {
     const film = mix(base, reflected, free.oneMinus().mul(wet))
       .add(bloom.mul(0.027))
       .add(vec3(1, 0.67, 0.29).mul(beam).mul(this.shafts))
-    this.enhanced.fragmentNode = vec4(film, 1)
+    this.enhanced.fragmentNode = vec4(mix(scatter, film, trans), 1)
     this.quad = new THREE.QuadMesh(mat)
   }
   resize(w: number, h: number) {
@@ -151,7 +195,7 @@ export class Optics {
     this.up.value.set(0, 1, 0).transformDirection(camera.matrixWorldInverse)
     this.focus.value = -this.pos.copy(box).applyMatrix4(camera.matrixWorldInverse).z
     this.lens.value = +document.body.classList.contains('cinema')
-    this.gloss.value = state.rain || state.sprinkler || state.hydrant ? 0.26 : 0
+
     this.shafts.value = +this.room
     this.quad.material =
       this.level && !state.flir && !state.schlieren && !state.stress ? this.enhanced : this.plain
