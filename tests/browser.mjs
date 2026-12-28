@@ -108,6 +108,7 @@ async function exerciseSimulator() {
   await waitFor(() => document.querySelector('#values').textContent.includes('Grom za'))
   await scenario('Rozgorzenie')
   await waitFor(() => document.querySelector('#values').textContent.includes('Aktywne'))
+  await waitFor(() => document.querySelector('#values').textContent.includes('Odłamki'))
   assert.match(await page.innerText('#values'), /Sadza pod sufitem/)
   await stats()
   await scenario('Syndrom')

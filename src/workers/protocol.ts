@@ -1,5 +1,5 @@
 import type { Settings } from '../core/state'
-import { parts } from '../core/parts'
+import { parts, fragmentCount } from '../core/parts'
 
 // Positions in metres followed by xyzw rotations. Slot 0 is always the box.
 export const stride = 7,
@@ -10,6 +10,9 @@ export const kinds = strength + parts.length
 export const deposits = kinds + capacity
 export const temperatures = deposits + capacity,
   fractions = temperatures + capacity
+export const deformation = fractions + capacity
+export const widths = deformation + capacity
+export const heights = widths + capacity
 export enum T {
   Temp = 512,
   Ceiling,
@@ -58,9 +61,13 @@ export enum T {
   CondensedJ,
   Reboiled,
   Pool,
-  Count = Pool + 144,
+  Fragments = Pool + 144,
+  MaxStress,
+  Weakest,
+  Debris,
+  Count = Debris + fragmentCount * stride,
 }
-if (fractions + capacity > T.Temp) throw Error('Przepełnienie bufora fizyki')
+if (heights + capacity > T.Temp) throw Error('Przepełnienie bufora fizyki')
 export enum EventBit {
   Shock = 1,
   Glass = 2,

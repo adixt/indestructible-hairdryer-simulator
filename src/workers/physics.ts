@@ -1,3 +1,4 @@
+import { glassIndex } from '../core/parts'
 import { Fire } from '../thermodynamics/fire'
 import { Runoff } from '../thermodynamics/water'
 import { sample as flowAt, type Frame } from '../fluids/field'
@@ -18,16 +19,19 @@ import {
   firstItem,
   stride,
   strength,
+  deformation,
+  widths,
+  heights,
   kinds,
   deposits,
   temperatures,
   fractions,
 } from './protocol'
 
-function write(out: Float32Array, slot: number, b: R.RigidBody) {
+function write(out: Float32Array, slot: number, b: R.RigidBody, base = 0) {
   const p = b.translation(),
     r = b.rotation(),
-    i = slot * stride
+    i = base + slot * stride
   out[i] = p.x
   out[i + 1] = p.y
   out[i + 2] = p.z
@@ -36,7 +40,15 @@ function write(out: Float32Array, slot: number, b: R.RigidBody) {
   out[i + 5] = r.z
   out[i + 6] = r.w
 }
-type Item = { body: R.RigidBody; kind: number; sample: Sample; furnace: boolean }
+type Item = {
+  body: R.RigidBody
+  kind: number
+  sample: Sample
+  furnace: boolean
+  strain: number
+  sx: number
+  sy: number
+}
 
 export class Simulation {
   flow?: Frame
@@ -46,9 +58,6 @@ export class Simulation {
   )
   shell = this.world.createCollider(R.ColliderDesc.cuboid(0.5, 0.5, 0.5).setMass(1200), this.box)
   structure = new Structure(this.world)
-  pane = this.world.createCollider(
-    R.ColliderDesc.cuboid(1.3, 0.85, 0.05).setTranslation(-0.6, 1.85, -3),
-  )
   door = this.world.createCollider(
     R.ColliderDesc.cuboid(0.06, 1.15, 0.6).setTranslation(-3, 1.15, 1.5),
   )
@@ -158,6 +167,9 @@ export class Simulation {
       body,
       kind,
       furnace: display,
+      strain: 0,
+      sx: 1,
+      sy: 1,
       sample: new Sample(items[kind].material, items[kind].kg),
     }
   }
@@ -178,11 +190,6 @@ export class Simulation {
       3
     this.fire.step(dt, Math.max(this.k, this.ceiling), vent, this.runoff.liquid)
     this.thermal.warmAir(this.fire.power * dt * 0.22)
-    if (!this.window && (this.pressure > 138000 || this.k > 980 || this.structure.mask & 15)) {
-      this.window = true
-      this.pane.setEnabled(false)
-      this.events |= E.Glass
-    }
     const flash =
       this.ceiling > 833.15 &&
       0.92 * 5.670374419e-8 * (this.ceiling ** 4 - ambient ** 4) > 20000 &&
@@ -192,7 +199,11 @@ export class Simulation {
     this.flash = flash
     const mask = this.structure.mask
     this.structure.step(dt, p, this.k, pos, this.pressure)
-    if (mask !== this.structure.mask) {
+    if (!this.window && this.structure.mask & (1 << glassIndex)) {
+      this.window = true
+      this.events |= E.Glass
+    }
+    if ((mask ^ this.structure.mask) & ~(1 << glassIndex)) {
       this.events |= E.Collapse
       if (this.structure.mask & 112) this.door.setEnabled(false)
     }
@@ -307,11 +318,36 @@ export class Simulation {
               false,
             ),
           )
+        if (info.material === 'wood') {
+          // Drying progress is irreversible. Dry material joins the pyrolysis bed.
+          o.strain = Math.min(1, o.strain + (dt * Math.max(0, sample.k - 340)) / 145)
+        }
+        if (info.material === 'steel' || info.material === 'polymer') {
+          const plastic = info.material === 'polymer'
+          const soft = Math.max(
+            0,
+            Math.min(1, (sample.k - (plastic ? 350 : 760)) / (plastic ? 115 : 720)),
+          )
+          o.strain = Math.min(plastic ? 0.7 : 0.32, o.strain + dt * soft * (plastic ? 1.5 : 0.3))
+          const expansion =
+            1 + sample.material.expansion * Math.min(1800, Math.max(0, sample.k - ambient))
+          const sx = expansion / Math.sqrt(1 - o.strain),
+            sy = expansion * (1 - o.strain)
+          if (Math.abs(sx - o.sx) + Math.abs(sy - o.sy) > 0.001) {
+            o.sx = sx
+            o.sy = sy
+            const collider = o.body.collider(0)
+            collider.setHalfExtents({ x: 0.2 * sx, y: 0.2 * sy, z: 0.2 * sx })
+            collider.setMass(info.kg)
+            o.body.recomputeMassPropertiesFromColliders()
+          }
+        }
         if (o.kind === 7 && sample.k > 593) this.blast(E.Bleve, 12)
         else if (o.kind >= 2 && o.kind <= 5 && sample.fraction >= 1) {
           write(out, firstItem + i, o.body)
           out[deposits + i] = info.kg
-        } else if (o.kind === 6 && sample.k > 700) this.fire.fuel += info.kg
+        } else if (o.kind === 6 && o.strain >= 1 && sample.k > 510) this.fire.fuel += info.kg
+        else if (info.material === 'polymer' && sample.k > 650) this.fire.gas += info.kg
         else if (q.y > -12) continue
       }
       this.world.removeRigidBody(o.body)
@@ -358,15 +394,25 @@ export class Simulation {
     )
     if (act <= 2) {
       write(out, 0, this.box)
+      out[T.Weakest] = 1
       for (let i = 0; i < this.structure.pieces.length; i++) {
         const piece = this.structure.pieces[i]
-        write(out, i + 1, piece.body)
+        if (piece.fragments.length) {
+          for (const body of piece.fragments) write(out, out[T.Fragments]++, body, T.Debris)
+        } else {
+          write(out, i + 1, piece.body)
+          out[T.Weakest] = Math.min(out[T.Weakest], piece.strength)
+        }
+        out[T.MaxStress] = Math.max(out[T.MaxStress], piece.stress)
         out[strength + i] = piece.strength
       }
       for (let i = 0; i < capacity; i++) {
         const o = this.objects[i]
         if (o) {
           write(out, firstItem + i, o.body)
+          out[deformation + i] = o.strain
+          out[widths + i] = o.sx
+          out[heights + i] = o.sy
           out[kinds + i] = o.kind + 1
           out[temperatures + i] = o.sample.k
           out[fractions + i] = o.sample.fraction
