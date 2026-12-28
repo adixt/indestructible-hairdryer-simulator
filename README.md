@@ -2,6 +2,13 @@
 
 Interaktywny eksperyment inspirowany rozdziałem 35 książki *What If?* Randalla Munroe. Etap 7 łączy piaskownicę wersji 5, scenariusze 6A–6C i narzędzia Gold Edition w jednej aplikacji Vite + TypeScript. Interfejs jest po polsku.
 
+## Etap 13 — destrukcja termiczna
+
+Uruchom **Scenariusze → Zawalenie pokoju** i obserwuj złącza oraz odłamki.
+Klawisz **N** przełącza widok naprężeń. W **Piaskownicy** porównaj zmiany
+kształtu stali i plastiku podczas nagrzewania.
+[Mechanizm rozpadu, założenia i testy](docs/fracture.md).
+
 ## Etap 12 — ogień, dym i woda
 
 W **Scenariuszach** uruchom **Rozgorzenie**. Porównaj moc ognia, zużycie

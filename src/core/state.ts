@@ -23,6 +23,7 @@ export const items = [
   { name: 'Wolfram', color: 0x434658, kg: 140, material: 'tungsten' as const },
   { name: 'Skrzynka', color: 0xc67635, kg: 12, material: 'wood' as const },
   { name: 'Kanister BLEVE', color: 0xe7312a, kg: 15, material: 'steel' as const },
+  { name: 'Plastik', color: 0x31c7a0, kg: 5, material: 'polymer' as const },
 ]
 export const initial = () => ({
   step: 1,

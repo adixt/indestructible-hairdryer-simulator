@@ -3,7 +3,7 @@ import { state, steps, items, biomes, eta } from '../core/state'
 import { acts, actOf, entry, exposure } from '../core/scaleDirector'
 import { photosphere, regimes, regime } from '../core/thermodynamics'
 import { density } from '../workers/rk4Ballistics'
-import { T, capacity, kinds, temperatures, fractions } from '../workers/protocol'
+import { T, capacity, kinds, temperatures, fractions, deformation } from '../workers/protocol'
 import { Charts } from './ScientificCharts'
 import { AutoTour, scenarios } from './AutoTour'
 import type { AudioEngine } from '../core/audioEngine'
@@ -338,6 +338,11 @@ export class Hud {
       rows['Ciśnienie'] = (b[T.Pressure] / 1000).toFixed(1) + ' kPa'
       rows['Tlen O₂'] = b[T.Oxygen].toFixed(1) + ' %'
       rows['Pod sufitem'] = (b[T.Ceiling] - 273.15).toFixed(1) + ' °C'
+      if (state.stress || b[T.Fragments]) rows['Odłamki'] = String(b[T.Fragments])
+      if (state.stress) {
+        rows['Naprężenie maks.'] = (b[T.MaxStress] / 1e6).toFixed(1) + ' MPa'
+        rows['Najsłabsze złącze'] = (100 * b[T.Weakest]).toFixed(1) + '%'
+      }
       rows['Okno'] = b[T.Window] ? 'Wybite' : 'Całe'
       rows['Paliwo / zwęglenie'] = b[T.Fuel].toFixed(2) + ' / ' + b[T.Char].toFixed(2) + ' kg'
       rows['Moc ognia'] = (b[T.FireW] / 1000).toFixed(1) + ' kW'
@@ -370,7 +375,15 @@ export class Hud {
         const melt =
           kind >= 1 && kind <= 5 ? ' · ' + (100 * b[fractions + i]).toFixed(1) + '% cieczy' : ''
         rows[items[kind].name + ' #' + (i + 1)] =
-          (b[temperatures + i] - 273.15).toFixed(1) + ' °C' + melt
+          (b[temperatures + i] - 273.15).toFixed(1) +
+          ' °C' +
+          melt +
+          (b[deformation + i] > 0
+            ? ' · ' +
+              (100 * b[deformation + i]).toFixed(0) +
+              '% ' +
+              (kind === 6 ? 'wysuszenia' : 'odkształcenia')
+            : '')
       }
       if (b[T.WaterIn] > 0) {
         rows['Kałuże / mgła'] = b[T.Liquid].toFixed(3) + ' / ' + b[T.Fog].toFixed(3) + ' kg'

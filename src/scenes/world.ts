@@ -1,5 +1,5 @@
 import { sample, nozzle, type Frame } from '../fluids/field'
-import { temperatures, fractions } from '../workers/protocol'
+import { temperatures, fractions, deformation, widths, heights } from '../workers/protocol'
 import { materials } from '../thermodynamics/materials'
 import { emission } from '../core/incandescence'
 import { finish, scorchedPlaster } from './finishes'
@@ -11,7 +11,7 @@ import { street } from './Act2StreetScene'
 import { continent } from './Act3ContinentScene'
 import { orbit } from './Act4OrbitScene'
 import { dryer, block, groundMap } from './models'
-import { parts } from '../core/parts'
+import { parts, cuts, fragmentCount, glassIndex } from '../core/parts'
 import { items, state, steps } from '../core/state'
 import { actOf, exposure } from '../core/scaleDirector'
 import { regime, wind, photosphere } from '../core/thermodynamics'
@@ -53,6 +53,13 @@ export class World {
       block(m, kind === 'lamp' ? 0xffdf83 : 0xef5034, 0, 0.5, 0, 8, 0.08, 2)
     return m
   })
+  debris = new T.InstancedMesh(
+    new T.BoxGeometry(),
+    new T.MeshStandardMaterial({ roughness: 0.72 }),
+    fragmentCount,
+  )
+  private shard = new T.Object3D()
+  private tint = new T.Color()
   sphere = new T.SphereGeometry(0.26, 16, 12)
   cube = new T.BoxGeometry(0.4, 0.4, 0.4)
   objects = Array.from(
@@ -125,6 +132,10 @@ export class World {
       root.traverse((m) => {
         if (m instanceof T.Mesh && m !== this.room.view) m.castShadow = m.receiveShadow = true
       })
+    this.debris.count = 0
+    this.debris.castShadow = this.debris.receiveShadow = true
+    this.debris.frustumCulled = false
+    this.scene.add(this.debris)
     this.field.floor.receiveShadow = true
     const grid = new T.GridHelper(36, 36, 0x192939, 0x152637)
     grid.position.y = -0.37
@@ -215,11 +226,27 @@ export class World {
     this.street.car.rotation.z = b[M.Car] === 2 ? 0.55 : 0
     this.street.car.position.y = b[M.Car] === 2 ? 0.35 : b[M.Car] ? -0.18 : 0
     this.street.body.material.color.setHex(b[M.Car] === 2 ? 0x24252a : 0xc93c2b)
+    let index = 0,
+      visible = 0
     for (let i = 0; i < parts.length; i++) {
       const m = this.structures[i],
         kind = parts[i][8]
-      m.visible =
-        local && !state.slice && (i < 10 || act === 2) && (kind !== 'roof' || !!(b[M.Mask] & 512))
+      const show = local && !state.slice && (i < 10 || act === 2 || i === glassIndex)
+      const broken = !!(b[M.Mask] & (1 << i))
+      if (broken) {
+        for (const cell of cuts[i]) {
+          const offset = M.Debris + stride * index++
+          if (!show) continue
+          this.shard.position.fromArray(b, offset)
+          this.shard.quaternion.fromArray(b, offset + 3)
+          this.shard.scale.fromArray(cell.size)
+          this.shard.updateMatrix()
+          this.debris.setMatrixAt(visible, this.shard.matrix)
+          this.tint.setHex(state.stress ? 0xe94928 : parts[i][6])
+          this.debris.setColorAt(visible++, this.tint.multiplyScalar(0.72 + 0.28 * cell.share))
+        }
+      }
+      m.visible = show && !broken && kind !== 'roof' && i !== glassIndex
       if (!m.visible) continue
       pose(m, b, i + 1)
       if (i < 7) {
@@ -233,13 +260,19 @@ export class World {
       if (state.stress) m.material.color.setHSL(b[strength + i] * 0.33, 0.82, 0.5)
       else m.material.color.setHex(parts[i][6])
     }
+    this.debris.count = visible
+    this.debris.visible = visible > 0
+    this.debris.instanceMatrix.needsUpdate = true
+    if (this.debris.instanceColor) this.debris.instanceColor.needsUpdate = true
     for (let i = 0; i < capacity; i++) {
       const m = this.objects[i],
         kind = b[kinds + i] - 1
       m.visible = local && kind >= 0
       if (m.visible) {
         pose(m, b, firstItem + i)
+        m.scale.set(b[widths + i], b[heights + i], b[widths + i])
         m.material.color.setHex(items[kind].color)
+        if (kind === 6 || kind === 8) m.material.color.multiplyScalar(1 - 0.65 * b[deformation + i])
         const metal = kind >= 2 && kind <= 5
         const mat = materials[items[kind].material]
         const [r, g, blue] = emission(b[temperatures + i], mat.emissivity)

@@ -144,6 +144,9 @@ podziałem geometrii. Testować zachowanie masy i pędu fragmentów przy rozpadz
 | Plastik | Mięknięcie, odkształcenie i rozkład |
 | Lód | Topnienie, parowanie i chłodzenie |
 
+Wdrożono degradację złączy, podział brył w Rapier i deformację próbek.
+[Model i testy](docs/fracture.md) opisują zachowanie masy, pędu i momentu pędu.
+
 ## 14–15. Cztery akty i zmiana skali
 
 1. **Pokój.** Pierwszy demonstrator. Parkiet, tynk, meble, szyby z odbiciami,
